@@ -49,6 +49,34 @@ export async function api(path, { method = 'GET', body } = {}) {
   return request(apiUrl(path), { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined })
 }
 
+// Public contact submissions use multipart form data for backend file validation and storage.
+export async function sendContactMessage(formData) {
+  return request(apiUrl('/messages'), { method: 'POST', body: formData })
+}
+
+export async function downloadMessageAttachment(id) {
+  const token = getToken()
+  const response = await fetch(apiUrl(`/messages/${encodeURIComponent(id)}/attachment`), {
+    headers: token ? { Authorization: 'Bearer ' + token } : {},
+  })
+  if (response.status === 401 && token) {
+    setToken(null)
+    window.dispatchEvent(new Event('auth-expired'))
+  }
+  if (!response.ok) throw new Error(messageOf(await response.json().catch(() => null), response.status))
+  const blob = await response.blob()
+  const disposition = response.headers.get('content-disposition') || ''
+  const encodedName = disposition.match(/filename\*=UTF-8''([^;]+)/i)?.[1]
+  const filename = encodedName ? decodeURIComponent(encodedName) : 'message-attachment'
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  link.click()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+  return true
+}
+
 // Uploads an image, video or audio file and returns its public URL.
 export async function uploadFile(file) {
   const fd = new FormData()

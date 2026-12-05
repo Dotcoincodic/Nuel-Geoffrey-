@@ -1,6 +1,6 @@
 import { ArgumentMetadata, BadRequestException, Injectable, PipeTransform, ValidationPipe } from '@nestjs/common'
 import {
-  ArrayMaxSize, IsArray, IsBoolean, IsEmail, IsIn, IsInt, IsOptional, IsString, IsUrl, Max, MaxLength, Min, ValidateIf,
+  ArrayMaxSize, IsArray, IsBoolean, IsEmail, IsIn, IsInt, IsOptional, IsString, IsUrl, Matches, Max, MaxLength, Min, MinLength, ValidateIf,
 } from 'class-validator'
 
 export class WorkBodyDto {
@@ -17,6 +17,7 @@ export class WorkBodyDto {
 
 export class TrackBodyDto {
   @IsOptional() @IsString() @MaxLength(200) title?: string
+  @IsOptional() @IsString() @MaxLength(200) artist?: string
   @IsOptional() @IsString() @MaxLength(200) meta?: string
   @IsOptional() @IsString() @MaxLength(3000) description?: string
   @IsOptional() @IsString() @MaxLength(40) length?: string
@@ -69,8 +70,13 @@ export class VideoReactionDto {
 }
 
 export class MarkMessageDto {
-  @IsBoolean()
-  read: boolean
+  @IsOptional() @IsIn(['unread', 'read', 'replied', 'archived']) status?: 'unread' | 'read' | 'replied' | 'archived'
+  @IsOptional() @IsBoolean() read?: boolean
+}
+
+export class ReplyMessageDto {
+  @IsString() @MinLength(1) @MaxLength(5000) @Matches(/\S/, { message: 'Reply message cannot be blank' })
+  message: string
 }
 
 const contentTypes: Record<string, new () => object> = {

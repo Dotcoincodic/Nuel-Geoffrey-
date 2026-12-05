@@ -5,7 +5,9 @@ import { FiChevronDown, FiHeart, FiMail, FiMapPin, FiMoreVertical, FiMusic, FiPa
 import { steps } from './assets'
 import { useStore, money } from './store'
 import { flyToCart } from './fly'
+import { CONTACT_EMAIL, EmailAddress } from './email'
 import { ShakePrice, btnGhost, btnPrimary, ease, fieldCls, useMediaQuery, wrap } from './ui'
+import { normalizeMediaUrl, normalizeWebUrl } from './media'
 
 /* ---------- Hero: 9-image slider with smooth transitions ---------- */
 const SLIDE_SECONDS = 6
@@ -23,8 +25,8 @@ const heroCaptions = [
 
 export function Hero() {
   const { settings } = useStore()
-  const slides = (settings.heroImages || []).filter(Boolean)
-  if (slides.length === 0 && settings.heroImage) slides.push(settings.heroImage)
+  const slides = (settings.heroImages || []).map(normalizeMediaUrl).filter(Boolean)
+  if (slides.length === 0 && settings.heroImage) slides.push(normalizeMediaUrl(settings.heroImage))
   const [i, setI] = useState(0)
   const lines = settings.headline.split('|')
   const idx = slides.length ? i % slides.length : 0
@@ -60,7 +62,7 @@ export function Hero() {
             </AnimatePresence>
             <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.55, ease }} className="mt-4 flex flex-wrap gap-3">
               <a href="#gallery" className={`${btnPrimary} gap-2`}><FiShoppingCart aria-hidden="true" />Shop originals</a>
-              <a href="#gallery" onClick={() => window.dispatchEvent(new CustomEvent('gallery-tab', { detail: 'archive' }))} className={btnGhost}>View portfolio</a>
+              <a href="#/portfolio" className={btnGhost}>View portfolio</a>
             </motion.div>
           </motion.div>
 
@@ -151,7 +153,7 @@ function Modal({ item, onClose }) {
         initial={{ y: 60, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 40, opacity: 0 }} transition={{ duration: 0.4, ease }}
         className="grid max-h-[92svh] w-full max-w-3xl overflow-auto rounded-t-2xl bg-paper dark:bg-night-raised sm:grid-cols-2 sm:rounded-2xl"
       >
-        {item.image ? <img ref={imgRef} src={item.image} alt={item.title} className="h-56 w-full object-cover sm:h-full" /> : <div className="grid h-56 w-full place-items-center bg-neutral-100 text-sm text-neutral-500 dark:bg-night sm:min-h-96">Artwork image not added</div>}
+        {item.image ? <img ref={imgRef} src={normalizeMediaUrl(item.image)} alt={item.title} className="h-56 w-full object-cover sm:h-full" /> : <div className="grid h-56 w-full place-items-center bg-neutral-100 text-sm text-neutral-500 dark:bg-night sm:min-h-96">Artwork image not added</div>}
         <div className="p-6">
           <div className="flex items-start justify-between gap-4">
             <div>
@@ -241,7 +243,7 @@ function GalleryCard({ w, onOpen }) {
       <div className="relative">
         <button type="button" onClick={() => onOpen(w)} aria-label={`View ${w.title}`} className="block w-full text-left">
           <div ref={imageFrameRef} className="relative aspect-[4/5] max-h-[58svh] overflow-hidden rounded-2xl bg-neutral-100 dark:bg-night">
-            {w.image ? <motion.img ref={imageRef} style={{ y: imageParallaxY, scale: 1.08 }} whileHover={{ scale: 1.14 }} transition={{ duration: 0.7, ease }} src={w.image} alt={w.title} loading="lazy" className="h-full w-full object-cover" /> : <div className="grid h-full w-full place-items-center text-sm text-neutral-500">Artwork image not added</div>}
+            {w.image ? <motion.img ref={imageRef} style={{ y: imageParallaxY, scale: 1.08 }} whileHover={{ scale: 1.14 }} transition={{ duration: 0.7, ease }} src={normalizeMediaUrl(w.image)} alt={w.title} loading="lazy" className="h-full w-full object-cover" /> : <div className="grid h-full w-full place-items-center text-sm text-neutral-500">Artwork image not added</div>}
             {isSale && w.status && <span className={`absolute left-3 top-3 rounded-full px-3 py-1 text-xs font-medium capitalize ${badge[w.status]}`}>{w.status}</span>}
           </div>
         </button>
@@ -470,13 +472,13 @@ function MusicPlayer({ tracks, settings }) {
     setProgress(nextDuration > 0 ? (a.currentTime / nextDuration) * 100 : 0)
   }
   const platformLinks = [
-    { label: 'Spotify', href: settings.spotify, Icon: FaSpotify },
-    { label: 'Apple Music', href: settings.appleMusic, Icon: FaApple },
-    { label: 'YouTube', href: settings.youtube, Icon: FaYoutube },
+    { label: 'Spotify', href: normalizeWebUrl(settings.spotify), Icon: FaSpotify },
+    { label: 'Apple Music', href: normalizeWebUrl(settings.appleMusic), Icon: FaApple },
+    { label: 'YouTube', href: normalizeWebUrl(settings.youtube), Icon: FaYoutube },
   ]
 
   return (
-    <section id="music" className="relative scroll-mt-20 bg-[#101010] py-16 text-white sm:py-20">
+    <section id="music" className="relative scroll-mt-20 bg-paper py-16 text-neutral-900 transition-colors dark:bg-night dark:text-neutral-100 sm:py-20">
       <audio
         ref={audio}
         onTimeUpdate={onTimeUpdate}
@@ -487,13 +489,13 @@ function MusicPlayer({ tracks, settings }) {
       <div className="mx-auto w-full max-w-4xl px-5 sm:px-8">
         <div className="mb-5 flex items-end justify-between gap-4 sm:mb-7">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.24em] text-white/45">Studio releases</p>
-            <h2 className="mt-2 text-3xl font-semibold tracking-tight text-white sm:text-4xl">Music</h2>
+            <p className="text-xs font-semibold uppercase tracking-[0.24em] text-neutral-500 dark:text-neutral-400">Studio releases</p>
+            <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">Music</h2>
           </div>
-          <span className="pb-1 text-sm text-white/45">{tracks.length} {tracks.length === 1 ? 'track' : 'tracks'}</span>
+          <span className="pb-1 text-sm text-neutral-500 dark:text-neutral-400">{tracks.length} {tracks.length === 1 ? 'track' : 'tracks'}</span>
         </div>
 
-        <ul className="divide-y divide-white/[0.06]">
+        <ul className="divide-y divide-black/10 dark:divide-white/10">
           {tracks.map((t, i) => {
             const selected = hasSelection && i === idx
             return (
@@ -505,15 +507,15 @@ function MusicPlayer({ tracks, settings }) {
                   aria-pressed={selected}
                   className="group flex min-w-0 flex-1 items-center gap-4 rounded-lg text-left outline-offset-4 sm:gap-5"
                 >
-                  <span className="relative h-14 w-14 shrink-0 overflow-hidden bg-white/10 sm:h-16 sm:w-16">
-                    {t.cover ? <img src={t.cover} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span className="grid h-full w-full place-items-center text-white/45"><FiMusic aria-hidden="true" /></span>}
+                  <span className="relative h-14 w-14 shrink-0 overflow-hidden bg-neutral-100 dark:bg-night-raised sm:h-16 sm:w-16">
+                    {t.cover ? <img src={normalizeMediaUrl(t.cover)} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span className="grid h-full w-full place-items-center text-neutral-400 dark:text-neutral-500"><FiMusic aria-hidden="true" /></span>}
                     {selected && playing && <span className="absolute inset-0 grid place-items-center bg-black/40"><Equalizer playing /></span>}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className={`block truncate text-base font-medium sm:text-lg ${selected ? 'text-[#20d66b]' : 'text-white group-hover:text-[#20d66b]'}`}>{t.title}</span>
-                    <span className="mt-0.5 block truncate text-sm text-white/60">{t.artist || settings.name}</span>
+                    <span className={`block truncate text-base font-medium sm:text-lg ${selected ? 'text-primary' : 'text-neutral-900 group-hover:text-primary dark:text-neutral-100'}`}>{t.title}</span>
+                    <span className="mt-0.5 block truncate text-sm text-neutral-500 dark:text-neutral-400">{t.artist || settings.name}</span>
                   </span>
-                  <span className="hidden shrink-0 text-sm text-white/45 sm:block">{t.length}</span>
+                  <span className="hidden shrink-0 text-sm text-neutral-500 dark:text-neutral-400 sm:block">{t.length}</span>
                 </button>
                 <div className="relative shrink-0">
                   <button
@@ -521,7 +523,7 @@ function MusicPlayer({ tracks, settings }) {
                     aria-label={`More options for ${t.title}`}
                     aria-expanded={menuTrackId === t.id}
                     onClick={() => setMenuTrackId((id) => id === t.id ? null : t.id)}
-                    className="flex h-10 w-8 items-center justify-center rounded-full text-white/55 transition hover:bg-white/10 hover:text-white"
+                    className="flex h-10 w-8 items-center justify-center rounded-full text-neutral-500 transition hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-white/10 dark:hover:text-white"
                   >
                     <FiMoreVertical aria-hidden="true" className="text-lg" />
                   </button>
@@ -529,10 +531,10 @@ function MusicPlayer({ tracks, settings }) {
                     {menuTrackId === t.id && (
                       <motion.div
                         initial={{ opacity: 0, y: 5, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 5, scale: 0.97 }}
-                        className="absolute right-0 top-10 z-20 w-44 overflow-hidden rounded-xl border border-white/10 bg-[#222] p-1 shadow-2xl"
+                        className="absolute right-0 top-10 z-20 w-44 overflow-hidden rounded-xl border border-black/10 bg-paper-raised p-1 shadow-2xl dark:border-white/10 dark:bg-night-raised"
                       >
-                        <button type="button" onClick={() => openTrack(i)} className="w-full rounded-lg px-3 py-2.5 text-left text-sm text-white/90 transition hover:bg-white/10">Open full player</button>
-                        <button type="button" onClick={() => { selectTrack(i); setMenuTrackId(null) }} className="w-full rounded-lg px-3 py-2.5 text-left text-sm text-white/90 transition hover:bg-white/10">Play in mini-player</button>
+                        <button type="button" onClick={() => openTrack(i)} className="w-full rounded-lg px-3 py-2.5 text-left text-sm text-neutral-800 transition hover:bg-neutral-100 dark:text-neutral-100 dark:hover:bg-white/10">Open full player</button>
+                        <button type="button" onClick={() => { selectTrack(i); setMenuTrackId(null) }} className="w-full rounded-lg px-3 py-2.5 text-left text-sm text-neutral-800 transition hover:bg-neutral-100 dark:text-neutral-100 dark:hover:bg-white/10">Play in mini-player</button>
                       </motion.div>
                     )}
                   </AnimatePresence>
@@ -544,7 +546,7 @@ function MusicPlayer({ tracks, settings }) {
 
         <div className="mt-6 flex flex-wrap gap-2.5">
           {platformLinks.map(({ label, href, Icon }) => href && href !== '#' ? (
-            <a key={label} href={href} target="_blank" rel="noreferrer" aria-label={`Listen on ${label}`} className="inline-flex items-center gap-2 rounded-full border border-white/15 px-3.5 py-2 text-sm text-white/75 transition hover:border-white/40 hover:text-white">
+            <a key={label} href={href} target="_blank" rel="noreferrer" aria-label={`Listen on ${label}`} className="inline-flex items-center gap-2 rounded-full border border-black/15 px-3.5 py-2 text-sm text-neutral-700 transition hover:border-primary hover:text-primary dark:border-white/15 dark:text-neutral-200 dark:hover:border-primary dark:hover:text-primary">
               <Icon aria-hidden="true" className="text-base" />{label}
             </a>
           ) : null)}
@@ -555,23 +557,26 @@ function MusicPlayer({ tracks, settings }) {
         {hasSelection && !fullPlayerOpen && (
           <motion.div
             initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 24 }}
-            className="fixed inset-x-3 bottom-4 z-[45] mx-auto max-w-3xl rounded-xl border border-white/10 bg-[#145566] p-2.5 text-white shadow-[0_12px_45px_rgba(0,0,0,0.42)] sm:bottom-5 sm:p-3"
+            className="fixed inset-x-3 bottom-4 z-[45] mx-auto max-w-3xl rounded-xl border border-black/10 bg-paper-raised p-2.5 text-neutral-900 shadow-[0_12px_45px_rgba(0,0,0,0.24)] transition-colors dark:border-white/10 dark:bg-night-raised dark:text-neutral-100 dark:shadow-[0_12px_45px_rgba(0,0,0,0.42)] sm:bottom-5 sm:p-3"
           >
             <div className="flex items-center gap-3">
               <button type="button" onClick={() => setFullPlayerOpen(true)} aria-label={`Open full player for ${track.title}`} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-                <span className="h-11 w-11 shrink-0 overflow-hidden rounded-md bg-black/20">
-                  {track.cover ? <img src={track.cover} alt="" className="h-full w-full object-cover" /> : <span className="grid h-full w-full place-items-center"><FiMusic /></span>}
+                <span className="h-11 w-11 shrink-0 overflow-hidden rounded-md bg-neutral-100 dark:bg-black/20">
+                  {track.cover ? <img src={normalizeMediaUrl(track.cover)} alt="" className="h-full w-full object-cover" /> : <span className="grid h-full w-full place-items-center"><FiMusic /></span>}
                 </span>
-                <span className="min-w-0"><span className="block truncate text-sm font-semibold">{track.title}</span><span className="block truncate text-xs text-white/65">{artist}</span></span>
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-semibold">{track.title}</span>
+                  <span className="block truncate text-xs text-neutral-500 dark:text-neutral-400">{artist}</span>
+                </span>
               </button>
-              <button type="button" disabled={!track.src} onClick={toggle} aria-label={playing ? 'Pause track' : 'Play track'} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xl transition hover:bg-white/10 disabled:opacity-45">
+              <button type="button" disabled={!track.src} onClick={toggle} aria-label={playing ? 'Pause track' : 'Play track'} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xl transition hover:bg-black/5 dark:hover:bg-white/10 disabled:opacity-45">
                 {playing ? <FiPause aria-hidden="true" /> : <FiPlay aria-hidden="true" className="ml-0.5" />}
               </button>
-              <button type="button" onClick={() => setFullPlayerOpen(true)} aria-label="Open full music player" className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-full text-white/80 transition hover:bg-white/10 sm:flex">
+              <button type="button" onClick={() => setFullPlayerOpen(true)} aria-label="Open full music player" className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-full text-neutral-600 transition hover:bg-black/5 dark:text-neutral-300 dark:hover:bg-white/10 sm:flex">
                 <FiChevronDown aria-hidden="true" className="rotate-180 text-xl" />
               </button>
             </div>
-            <div className="mt-2 h-0.5 overflow-hidden rounded-full bg-white/20"><div className="h-full bg-[#22d46b] transition-[width]" style={{ width: `${progress}%` }} /></div>
+            <div className="mt-2 h-0.5 overflow-hidden rounded-full bg-black/10 dark:bg-white/20"><div className="h-full bg-primary transition-[width]" style={{ width: `${progress}%` }} /></div>
           </motion.div>
         )}
       </AnimatePresence>
@@ -592,7 +597,7 @@ function MusicPlayer({ tracks, settings }) {
               className="my-auto w-full max-w-md rounded-[2rem] border border-white/10 bg-black/75 p-3 shadow-[0_30px_100px_rgba(0,0,0,0.62)] backdrop-blur-xl sm:p-4"
             >
               <div className="relative aspect-square overflow-hidden rounded-[1.5rem] bg-white/10">
-                {track.cover ? <motion.img src={track.cover} alt={`${track.title} cover`} className="h-full w-full object-cover" animate={{ scale: playing ? 1.025 : 1 }} transition={{ duration: 8, ease: 'linear' }} /> : <div className="grid h-full w-full place-items-center text-white/45"><FiMusic className="text-5xl" /></div>}
+                {track.cover ? <motion.img src={normalizeMediaUrl(track.cover)} alt={`${track.title} cover`} className="h-full w-full object-cover" animate={{ scale: playing ? 1.025 : 1 }} transition={{ duration: 8, ease: 'linear' }} /> : <div className="grid h-full w-full place-items-center text-white/45"><FiMusic className="text-5xl" /></div>}
                 <div className="absolute inset-0 flex items-center justify-center gap-3 bg-black/20 opacity-100 transition-opacity sm:opacity-0 sm:hover:opacity-100 sm:focus-within:opacity-100">
                   <button type="button" disabled={!track.src} onClick={() => skipBy(-10)} aria-label="Go back 10 seconds" className="flex h-11 min-w-14 items-center justify-center gap-1 rounded-full bg-black/60 px-3 text-sm text-white backdrop-blur disabled:opacity-40"><FiRotateCcw aria-hidden="true" /><span>10</span></button>
                   <button type="button" disabled={!track.src} onClick={() => skipBy(10)} aria-label="Go forward 10 seconds" className="flex h-11 min-w-14 items-center justify-center gap-1 rounded-full bg-black/60 px-3 text-sm text-white backdrop-blur disabled:opacity-40"><span>10</span><FiRotateCw aria-hidden="true" /></button>
@@ -608,7 +613,7 @@ function MusicPlayer({ tracks, settings }) {
                   </div>
                   {track.meta && <span className="mt-1 max-w-28 shrink-0 truncate rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-medium uppercase tracking-wide text-white/60">{track.meta}</span>}
                 </div>
-                {track.description && <p className="music-description mt-3 line-clamp-2 text-sm leading-5 text-white/75">{track.description}</p>}
+                {track.description && <p className="music-description music-full-description mt-3 line-clamp-2 text-sm leading-5 text-white/75">{track.description}</p>}
 
                 <div className="mt-5">
                   <input
@@ -646,7 +651,7 @@ function MusicPlayer({ tracks, settings }) {
 export function About() {
   const { settings } = useStore()
   return (
-    <section id="about" className={`${wrap} grid items-center gap-6 pt-16 pb-14 md:grid-cols-2 md:gap-10 md:pt-16 md:pb-20`}>
+    <section id="portfolio" className={`${wrap} grid items-center gap-6 pt-16 pb-14 md:grid-cols-2 md:gap-10 md:pt-16 md:pb-20`}>
       <div className="relative isolate mx-auto w-full max-w-xl">
         <div aria-hidden="true" className="absolute -left-5 top-[38%] z-0 h-48 w-24 rounded-full border border-white/30 shadow-[0_0_32px_rgba(255,255,255,0.18)]" />
         <div aria-hidden="true" className="absolute -right-5 top-[28%] z-0 h-40 w-20 rounded-full border border-primary/40 shadow-[0_0_28px_rgba(224,161,0,0.25)]" />
@@ -654,7 +659,7 @@ export function About() {
         <div aria-hidden="true" className="absolute left-1/2 top-0 z-20 h-1 w-3/4 -translate-x-1/2 rounded-full bg-primary-soft shadow-[0_0_28px_rgba(224,161,0,0.85)]" />
         <motion.div initial={{ opacity: 0, x: -30 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }} transition={{ duration: 0.8, ease }} className="relative z-10 rounded-[2rem] border border-white/10 bg-neutral-950 p-3 shadow-2xl">
           <div className="relative aspect-[4/5] overflow-hidden rounded-[1.5rem] bg-gradient-to-br from-neutral-800 via-neutral-900 to-black">
-            {settings.aboutImage ? <img src={settings.aboutImage} alt="The artist in the studio" loading="lazy" className="absolute inset-0 h-full w-full object-cover" /> : <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-br from-neutral-700 via-neutral-900 to-primary/20" />}
+            {settings.aboutImage ? <img src={normalizeMediaUrl(settings.aboutImage)} alt="The artist in the studio" loading="lazy" className="absolute inset-0 h-full w-full object-cover" /> : <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-br from-neutral-700 via-neutral-900 to-primary/20" />}
             <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-black/15" />
           </div>
         </motion.div>
@@ -662,7 +667,7 @@ export function About() {
       <div>
         <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl md:text-4xl">About</h2>
         <p className="mt-3 max-w-prose text-sm leading-6 text-left text-neutral-600 dark:text-neutral-300 sm:mt-5 sm:text-base sm:leading-8">{settings.bio}</p>
-        <a href={`mailto:${settings.email}`} className={`${btnGhost} mt-4 sm:mt-6`}>{settings.email}</a>
+        <EmailAddress className={`${btnGhost} mt-4 sm:mt-6`} />
       </div>
     </section>
   )
@@ -674,8 +679,8 @@ export function Contact() {
   const { settings, sendMessage } = useStore()
   const [sent, setSent] = useState(false)
   const socials = [
-    [FaInstagram, 'Instagram', settings.instagram], [FaFacebookF, 'Facebook', settings.facebook],
-    [FaWhatsapp, 'WhatsApp', settings.whatsapp], [FaTwitter, 'Twitter', settings.twitter],
+    [FaInstagram, 'Instagram', normalizeWebUrl(settings.instagram)], [FaFacebookF, 'Facebook', normalizeWebUrl(settings.facebook)],
+    [FaWhatsapp, 'WhatsApp', normalizeWebUrl(settings.whatsapp)], [FaTwitter, 'Twitter', normalizeWebUrl(settings.twitter)],
   ].filter(([, , href]) => Boolean(href && href !== '#'))
   const submit = async (e) => {
     e.preventDefault()
@@ -706,13 +711,13 @@ export function Contact() {
                 </div>
               )}
               {settings.email && (
-                <a href={`mailto:${settings.email}`} className="flex items-center gap-3 rounded-xl transition hover:text-primary">
+                <EmailAddress className="flex items-center gap-3 rounded-xl text-left transition hover:text-primary">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-lg text-primary-ink"><FiMail /></span>
                   <span>
                     <span className="block text-xs font-semibold uppercase tracking-wide text-neutral-500">Email</span>
-                    <span className="mt-0.5 block text-sm font-medium">{settings.email}</span>
+                    <span className="mt-0.5 block text-sm font-medium">{CONTACT_EMAIL}</span>
                   </span>
-                </a>
+                </EmailAddress>
               )}
             </div>
 
@@ -734,9 +739,10 @@ export function Contact() {
           <form onSubmit={submit} className="rounded-3xl bg-paper p-6 shadow-sm dark:bg-night sm:p-8">
             <h3 className="text-xl font-semibold tracking-tight sm:text-2xl">Send a Message</h3>
             <div className="mt-5 space-y-3">
-              <input name="name" required placeholder="Your name" className={fieldCls} />
+              <input name="fullName" required maxLength={100} placeholder="Your full name" className={fieldCls} />
               <input name="email" type="email" required placeholder="Email address" className={fieldCls} />
-              <textarea name="message" required rows="4" placeholder="Your message" className={fieldCls} />
+              <input name="subject" required maxLength={200} placeholder="Subject" className={fieldCls} />
+              <textarea name="message" required maxLength={5000} rows="4" placeholder="Message description" className={fieldCls} />
             </div>
             <div className="mt-4 flex justify-end">
               <button disabled={sent} className={`${btnPrimary} min-w-36 gap-2 overflow-hidden`}>

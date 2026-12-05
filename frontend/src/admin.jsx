@@ -3,6 +3,7 @@ import {
   FiArrowRight,
   FiEye,
   FiEyeOff,
+  FiArchive,
   FiFileText,
   FiGlobe,
   FiGrid,
@@ -13,6 +14,9 @@ import {
   FiMusic,
   FiPlus,
   FiSearch,
+  FiRefreshCw,
+  FiDownload,
+  FiArrowLeft,
   FiSettings,
   FiShoppingBag,
   FiTrash2,
@@ -21,8 +25,10 @@ import {
   FiX,
 } from "react-icons/fi";
 import { useStore, money } from "./store";
-import { uploadFile } from "./api";
+import { downloadMessageAttachment, uploadFile } from "./api";
+import { CONTACT_EMAIL } from "./email";
 import { ThemeToggle } from "./theme";
+import { normalizeMediaUrl, normalizeWebUrl } from "./media";
 import logo from "./image/logo.PNG";
 
 const input =
@@ -194,7 +200,7 @@ function ImageField({ label, value, onChange }) {
     <Field label={label}>
       <div className="flex items-center gap-3">
         {value && (
-          <img src={value} alt="" className="h-14 w-12 rounded object-cover" />
+          <img src={normalizeMediaUrl(value)} alt="" className="h-14 w-12 rounded object-cover" />
         )}
         <div className="flex-1 space-y-1">
           <input
@@ -445,7 +451,10 @@ function Overview() {
       works.filter((w) => w.collection === "sale" && w.status === "available")
         .length,
     ],
-    ["Unread messages", messages.filter((m) => !m.read).length],
+    ["Total messages", messages.length],
+    ["Unread messages", messages.filter((m) => (m.status || (m.read ? "read" : "unread")) === "unread").length],
+    ["Read messages", messages.filter((m) => m.status === "read").length],
+    ["Replied messages", messages.filter((m) => m.status === "replied").length],
   ];
   return (
     <div className="space-y-6">
@@ -506,6 +515,7 @@ function Artworks() {
     if (
       await saveWork({
         ...edit,
+        image: normalizeMediaUrl(edit.image),
         price: Number(edit.price),
         printPrice: Number(edit.printPrice),
         year: Number(edit.year),
@@ -635,7 +645,7 @@ function Artworks() {
             <li key={w.id} className={`${card} flex items-center gap-3 !p-3`}>
               {w.image ? (
                 <img
-                  src={w.image}
+                  src={normalizeMediaUrl(w.image)}
                   alt=""
                   className="h-14 w-12 rounded object-cover"
                 />
@@ -711,9 +721,9 @@ function Orders() {
           </div>
           <p className="mt-2">
             {o.customer.name}, {o.customer.phone},{" "}
-            <a className="underline" href={`mailto:${o.customer.email}`}>
+            <span className="underline">
               {o.customer.email}
-            </a>
+            </span>
           </p>
           <p className="text-neutral-500">
             {o.customer.address}
@@ -746,7 +756,7 @@ function MusicAdmin() {
       <button
         className={`${btn} inline-flex items-center gap-2`}
         onClick={() =>
-          setEdit({ title: "", meta: "", length: "", src: "", cover: "", description: "" })
+          setEdit({ title: "", artist: "", meta: "", length: "", src: "", cover: "", description: "" })
         }
       >
         <span aria-hidden="true" className="admin-plus-shake">
@@ -758,7 +768,7 @@ function MusicAdmin() {
         <form
           onSubmit={async (e) => {
             e.preventDefault();
-            if (await saveTrack(edit)) setEdit(null);
+            if (await saveTrack({ ...edit, src: normalizeMediaUrl(edit.src), cover: normalizeMediaUrl(edit.cover) })) setEdit(null);
           }}
           className={`${card} grid gap-3 sm:grid-cols-2`}
         >
@@ -768,6 +778,14 @@ function MusicAdmin() {
               className={input}
               value={edit.title}
               onChange={set("title")}
+            />
+          </Field>
+          <Field label="Artist byline">
+            <input
+              className={input}
+              value={edit.artist || ""}
+              onChange={set("artist")}
+              placeholder="Artist name"
             />
           </Field>
           <Field label="Release info">
@@ -832,7 +850,7 @@ function MusicAdmin() {
           <li key={t.id} className={`${card} flex items-center gap-3 !p-3`}>
             {t.cover ? (
               <img
-                src={t.cover}
+                src={normalizeMediaUrl(t.cover)}
                 alt=""
                 className="h-12 w-12 rounded object-cover"
               />
@@ -874,8 +892,10 @@ function SettingsAdmin() {
   const { settings, saveSettings } = useStore();
   const [s, setS] = useState(settings);
   const [saved, setSaved] = useState(false);
+  const [urlError, setUrlError] = useState("");
   const set = (k) => (e) => {
     setSaved(false);
+    setUrlError("");
     setS({ ...s, [k]: e.target ? e.target.value : e });
   };
   const heroImages = s.heroImages || [];
@@ -907,15 +927,27 @@ function SettingsAdmin() {
     <form
       onSubmit={async (e) => {
         e.preventDefault();
+        const urlFields = ["instagram", "facebook", "whatsapp", "twitter", "spotify", "appleMusic", "youtube"];
+        const invalidSocialUrl = urlFields.some((key) => String(s[key] || "").trim() && !normalizeWebUrl(s[key]));
+        const mediaUrls = [s.aboutImage, ...(s.heroImages || [])];
+        if (invalidSocialUrl || mediaUrls.some((value) => String(value || "").trim() && !normalizeMediaUrl(value))) {
+          setUrlError("Enter a valid http or https link for each social or media URL.");
+          return;
+        }
         if (
           await saveSettings({
             ...s,
+            instagram: normalizeWebUrl(s.instagram),
+            facebook: normalizeWebUrl(s.facebook),
+            whatsapp: normalizeWebUrl(s.whatsapp),
+            twitter: normalizeWebUrl(s.twitter),
             shippingFee: Number(s.shippingFee),
-            spotify: (s.spotify || "").trim(),
-            appleMusic: (s.appleMusic || "").trim(),
-            youtube: (s.youtube || "").trim(),
+            spotify: normalizeWebUrl(s.spotify),
+            appleMusic: normalizeWebUrl(s.appleMusic),
+            youtube: normalizeWebUrl(s.youtube),
+            aboutImage: normalizeMediaUrl(s.aboutImage),
             heroImages: (s.heroImages || [])
-              .map((u) => u.trim())
+              .map((u) => normalizeMediaUrl(u))
               .filter(Boolean)
               .slice(0, 9),
           })
@@ -947,8 +979,8 @@ function SettingsAdmin() {
         <input
           type="email"
           className={input}
-          value={s.email}
-          onChange={set("email")}
+          value={CONTACT_EMAIL}
+          readOnly
         />
       </Field>
       <Field label="Flat shipping fee (NGN)">
@@ -998,7 +1030,7 @@ function SettingsAdmin() {
             >
               {url ? (
                 <img
-                  src={url}
+                  src={normalizeMediaUrl(url)}
                   alt={`Hero slide ${index + 1} preview`}
                   className="h-20 w-20 rounded-lg bg-neutral-200 object-cover dark:bg-night"
                 />
@@ -1051,6 +1083,7 @@ function SettingsAdmin() {
           className={input}
           value={s.instagram}
           onChange={set("instagram")}
+          placeholder="instagram.com/your-account"
         />
       </Field>
       <Field label="Facebook link">
@@ -1058,6 +1091,7 @@ function SettingsAdmin() {
           className={input}
           value={s.facebook}
           onChange={set("facebook")}
+          placeholder="facebook.com/your-page"
         />
       </Field>
       <Field label="WhatsApp link (https://wa.me/234...)">
@@ -1068,7 +1102,7 @@ function SettingsAdmin() {
         />
       </Field>
       <Field label="Twitter link">
-        <input className={input} value={s.twitter} onChange={set("twitter")} />
+        <input className={input} value={s.twitter} onChange={set("twitter")} placeholder="x.com/your-account" />
       </Field>
       <div className="space-y-3 border-t border-black/10 pt-4 dark:border-white/10 sm:col-span-2">
         <div>
@@ -1090,6 +1124,7 @@ function SettingsAdmin() {
       <div className="flex items-center gap-3 sm:col-span-2">
         <button className={btn}>Save settings</button>
         {saved && <span className="text-sm text-neutral-500">Saved</span>}
+        {urlError && <span role="alert" className="text-sm text-red-600">{urlError}</span>}
       </div>
     </form>
   );
@@ -1101,8 +1136,9 @@ const today = () => new Date().toISOString().slice(0, 10);
 function VideosAdmin() {
   const { videos, saveVideo, removeVideo } = useStore();
   const [edit, setEdit] = useState(null);
+  const [urlError, setUrlError] = useState("");
   const set = (k) => (e) =>
-    setEdit({ ...edit, [k]: e.target ? e.target.value : e });
+    (setUrlError(""), setEdit({ ...edit, [k]: e.target ? e.target.value : e }));
   return (
     <div className="space-y-4">
       <button
@@ -1127,7 +1163,11 @@ function VideosAdmin() {
         <form
           onSubmit={async (e) => {
             e.preventDefault();
-            if (await saveVideo(edit)) setEdit(null);
+            if (!normalizeMediaUrl(edit.src)) {
+              setUrlError("Enter a valid http or https video link.");
+              return;
+            }
+            if (await saveVideo({ ...edit, src: normalizeMediaUrl(edit.src), poster: normalizeMediaUrl(edit.poster) })) setEdit(null);
           }}
           className={`${card} grid gap-3 sm:grid-cols-2`}
         >
@@ -1149,7 +1189,7 @@ function VideosAdmin() {
             />
           </Field>
           <div className="space-y-2 sm:col-span-2">
-            <Field label="Video link (mp4 URL, YouTube or Vimeo)">
+            <Field label="Video link (direct video, YouTube, Vimeo, Instagram, TikTok, or Facebook)">
               <input
                 required
                 className={input}
@@ -1158,6 +1198,8 @@ function VideosAdmin() {
                 placeholder="https://"
               />
             </Field>
+            <p className="text-xs text-neutral-500">Paste a share link or direct video URL. Social videos open in an embed when supported, with a link back to the original.</p>
+            {urlError && <p role="alert" className="text-sm text-red-600">{urlError}</p>}
             <VideoUploadField
               label="Or upload a video file (mp4 or webm, up to 200 MB). A cover preview is generated automatically."
               onDone={({ src, poster }) => setEdit((current) => ({ ...current, src, ...(poster ? { poster } : {}) }))}
@@ -1209,7 +1251,7 @@ function VideosAdmin() {
             <li key={v.id} className={`${card} flex items-center gap-3 !p-3`}>
               {v.poster && (
                 <img
-                  src={v.poster}
+                  src={normalizeMediaUrl(v.poster)}
                   alt=""
                   className="h-12 w-20 rounded object-cover"
                 />
@@ -1336,7 +1378,7 @@ function BlogAdmin() {
             <li key={p.id} className={`${card} flex items-center gap-3 !p-3`}>
               {p.cover && (
                 <img
-                  src={p.cover}
+                  src={normalizeMediaUrl(p.cover)}
                   alt=""
                   className="h-12 w-20 rounded object-cover"
                 />
@@ -1371,56 +1413,147 @@ function BlogAdmin() {
 
 /* ---------- Inbox: contact messages and video comments ---------- */
 function Inbox() {
-  const { messages, markMessage, removeMessage } = useStore();
-  if (!messages.length)
-    return (
-      <p className="text-sm text-neutral-500">
-        No messages yet. Contact form messages and video comments will appear
-        here.
-      </p>
-    );
+  const { messages, markMessage, removeMessage, archiveMessage, replyMessage, refreshAdmin, adminError } = useStore();
+  const [selectedId, setSelectedId] = useState(null);
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
+  const [replyDraft, setReplyDraft] = useState("");
+  const [replyBusy, setReplyBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [detailError, setDetailError] = useState("");
+  const statusOf = (message) => message.status || (message.read ? "read" : "unread");
+  const all = [...messages].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+  const counts = {
+    total: all.length,
+    unread: all.filter((message) => statusOf(message) === "unread").length,
+    read: all.filter((message) => statusOf(message) === "read").length,
+    replied: all.filter((message) => statusOf(message) === "replied").length,
+  };
+  const filtered = all.filter((message) => {
+    const haystack = `${message.fullName || message.name || ""} ${message.email || ""} ${message.subject || ""}`.toLowerCase();
+    const date = String(message.createdAt || "").slice(0, 10);
+    return (!search.trim() || haystack.includes(search.trim().toLowerCase()))
+      && (statusFilter === "all" || statusOf(message) === statusFilter)
+      && (!fromDate || date >= fromDate)
+      && (!toDate || date <= toDate);
+  });
+  const selected = all.find((message) => message.id === selectedId);
+  const selectMessage = (message) => {
+    setSelectedId(message.id);
+    setNotice("");
+    setDetailError("");
+    setReplyDraft("");
+    if (statusOf(message) === "unread") markMessage(message.id, "read");
+  };
+  const submitReply = async (event) => {
+    event.preventDefault();
+    if (!selected) return;
+    setReplyBusy(true);
+    setDetailError("");
+    setNotice("");
+    try {
+      await replyMessage(selected.id, replyDraft);
+      setReplyDraft("");
+      setNotice("Reply sent successfully.");
+    } catch (error) {
+      setDetailError(error.message || "The reply could not be sent.");
+    } finally {
+      setReplyBusy(false);
+    }
+  };
+  const archiveSelected = async () => {
+    if (!selected) return;
+    try {
+      await archiveMessage(selected.id);
+      setSelectedId(null);
+    } catch (error) {
+      setDetailError(error.message || "The message could not be archived.");
+    }
+  };
+  const deleteSelected = async () => {
+    if (!selected || !window.confirm("Delete this message from the inbox?")) return;
+    await removeMessage(selected.id);
+    setSelectedId(null);
+  };
+  const downloadAttachment = async () => {
+    if (!selected) return;
+    setDetailError("");
+    try {
+      await downloadMessageAttachment(selected.id);
+    } catch (error) {
+      setDetailError(error.message || "The attachment could not be downloaded.");
+    }
+  };
+  const dateLabel = (date) => date ? new Date(date).toLocaleString("en-NG", { dateStyle: "medium", timeStyle: "short" }) : "Date unavailable";
   return (
-    <ul className="space-y-3">
-      {messages.map((m) => (
-        <li
-          key={m.id}
-          className={`${card} text-sm ${m.read ? "opacity-70" : ""}`}
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="font-medium">
-              {m.name}
-              {m.email ? `, ${m.email}` : ""}
-            </p>
-            <span className="rounded-full bg-primary/20 px-2 py-0.5 text-xs">
-              {m.type === "comment"
-                ? `Comment on "${m.videoTitle}"`
-                : "Contact form"}
-            </span>
-          </div>
-          <p className="mt-2 whitespace-pre-line">{m.message}</p>
-          <div className="mt-3 flex items-center gap-4 text-xs text-neutral-500">
-            <span>{new Date(m.createdAt).toLocaleString("en-NG")}</span>
-            <button
-              className="underline"
-              onClick={() => markMessage(m.id, !m.read)}
-            >
-              {m.read ? "Mark unread" : "Mark read"}
-            </button>
-            {m.email && (
-              <a className="underline" href={`mailto:${m.email}`}>
-                Reply
-              </a>
-            )}
-            <button
-              className="text-red-600 underline"
-              onClick={() => removeMessage(m.id)}
-            >
-              Delete
-            </button>
-          </div>
-        </li>
-      ))}
-    </ul>
+    <div className="space-y-5">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {[["Total Messages", counts.total], ["Unread Messages", counts.unread], ["Read Messages", counts.read], ["Replied Messages", counts.replied]].map(([label, value]) => (
+          <div key={label} className={card}><p className="text-xs text-neutral-500">{label}</p><p className="mt-1 text-2xl font-semibold">{value}</p></div>
+        ))}
+      </div>
+
+      {adminError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950/30 dark:text-red-300">{adminError}</p>}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div><h2 className="text-xl font-semibold">Email Management</h2><p className="mt-1 text-sm text-neutral-500">Review, reply to, and organize website messages.</p></div>
+        <button type="button" onClick={refreshAdmin} className={`${btn2} inline-flex items-center gap-2`}><FiRefreshCw aria-hidden="true" /> Refresh inbox</button>
+      </div>
+
+      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-[minmax(15rem,1.3fr)_repeat(3,minmax(8rem,.7fr))]">
+        <label className="relative block"><span className="sr-only">Search sender, subject, or email</span><FiSearch aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search sender, subject, or email" className={`${input} pl-9`} /></label>
+        <label><span className="sr-only">Filter by status</span><select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className={input}><option value="all">All statuses</option><option value="unread">Unread</option><option value="read">Read</option><option value="replied">Replied</option><option value="archived">Archived</option></select></label>
+        <label><span className="sr-only">Received after</span><input aria-label="Received after" type="date" value={fromDate} onChange={(event) => setFromDate(event.target.value)} className={input} /></label>
+        <label><span className="sr-only">Received before</span><input aria-label="Received before" type="date" value={toDate} onChange={(event) => setToDate(event.target.value)} className={input} /></label>
+      </div>
+
+      <div className="grid min-h-[24rem] gap-4 md:grid-cols-[minmax(0,.9fr)_minmax(0,1.1fr)]">
+        <div className={`${selected ? "hidden md:block" : ""} min-w-0`}>
+          {filtered.length ? <ul className="max-h-[70vh] space-y-2 overflow-y-auto pr-1">
+            {filtered.map((message) => {
+              const status = statusOf(message);
+              return <li key={message.id}>
+                <button type="button" onClick={() => selectMessage(message)} className={`w-full rounded-2xl border p-4 text-left transition hover:border-primary ${selectedId === message.id ? "border-primary bg-primary/5" : "border-black/10 bg-paper-raised dark:border-white/10 dark:bg-night-raised"}`}>
+                  <div className="flex items-start justify-between gap-3">
+                    <span className="min-w-0"><span className={`block truncate text-sm ${status === "unread" ? "font-bold" : "font-semibold"}`}>{message.fullName || message.name || "Unknown sender"}</span><span className="mt-0.5 block truncate text-xs text-neutral-500">{message.email || "No email provided"}</span></span>
+                    <span className={`shrink-0 rounded-full px-2 py-1 text-[10px] font-semibold uppercase tracking-wide ${status === "unread" ? "bg-primary/20 text-primary-ink dark:text-primary" : "bg-black/5 text-neutral-600 dark:bg-white/10 dark:text-neutral-300"}`}>{status}</span>
+                  </div>
+                  <p className="mt-3 truncate text-sm font-medium">{message.subject || (message.type === "comment" ? `Comment on ${message.videoTitle || "video"}` : "No subject")}</p>
+                  <p className="mt-1 line-clamp-2 text-xs leading-5 text-neutral-500">{message.message}</p>
+                  <span className="mt-3 block text-[11px] text-neutral-500">{dateLabel(message.createdAt)}</span>
+                </button>
+              </li>;
+            })}
+          </ul> : <div className={`${card} text-sm text-neutral-500`}>{all.length ? "No messages match these filters." : "No messages yet. Website enquiries and video comments will appear here."}</div>}
+        </div>
+
+        <div className={`${selected ? "" : "hidden md:block"} min-w-0`}>
+          {selected ? <article className={`${card} h-full`}>
+            <div className="mb-4 flex items-center justify-between gap-3 md:hidden"><button type="button" onClick={() => setSelectedId(null)} className="inline-flex items-center gap-2 text-sm text-primary"><FiArrowLeft /> Inbox</button><span className="text-xs text-neutral-500">{statusOf(selected)}</span></div>
+            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-black/10 pb-4 dark:border-white/10">
+              <div className="min-w-0"><h3 className="text-xl font-semibold">{selected.subject || (selected.type === "comment" ? `Comment on ${selected.videoTitle || "video"}` : "No subject")}</h3><p className="mt-2 text-sm">{selected.fullName || selected.name || "Unknown sender"}</p><p className="text-sm text-neutral-500">{selected.email || "No email provided"}</p><p className="mt-1 text-xs text-neutral-500">Received {dateLabel(selected.createdAt)}</p></div>
+              <span className="rounded-full bg-primary/15 px-3 py-1.5 text-xs font-semibold capitalize">{statusOf(selected)}</span>
+            </div>
+            <div className="my-5 whitespace-pre-wrap break-words text-sm leading-7">{selected.message}</div>
+            {selected.attachments?.length > 0 && <div className="mb-5 rounded-xl border border-black/10 p-3 dark:border-white/10"><p className="text-xs font-semibold uppercase tracking-wide text-neutral-500">Attachment</p><button type="button" onClick={downloadAttachment} className="mt-2 inline-flex items-center gap-2 text-sm font-medium text-primary hover:underline"><FiDownload aria-hidden="true" />{selected.attachments[0].filename} · {(selected.attachments[0].size / 1024).toFixed(0)} KB</button></div>}
+            {selected.deliveryStatus === "failed" && <p className="mb-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950/30 dark:text-amber-200">The administrator notification email was not delivered. The message is still saved in this inbox.</p>}
+            {selected.replies?.length > 0 && <div className="mb-5 space-y-3">{selected.replies.map((reply, index) => <div key={`${reply.createdAt}-${index}`} className="rounded-xl bg-primary/5 p-3"><p className="text-xs font-semibold text-primary">Reply sent · {dateLabel(reply.createdAt)}</p><p className="mt-2 whitespace-pre-wrap text-sm leading-6">{reply.message}</p></div>)}</div>}
+            {notice && <p role="status" className="mb-3 rounded-xl bg-green-50 p-3 text-sm text-green-800 dark:bg-green-950/30 dark:text-green-300">{notice}</p>}
+            {detailError && <p role="alert" className="mb-3 rounded-xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950/30 dark:text-red-300">{detailError}</p>}
+            {selected.email && <form onSubmit={submitReply} className="border-t border-black/10 pt-4 dark:border-white/10">
+              <label className="block text-sm font-semibold">Reply to Message<textarea required minLength={1} maxLength={5000} rows={4} value={replyDraft} onChange={(event) => setReplyDraft(event.target.value)} placeholder={`Write a reply to ${selected.fullName || selected.name || "the sender"}…`} className={`${input} mt-2 resize-y`} /></label>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-3"><p className="text-xs text-neutral-500">Reply will be sent to {selected.email}.</p><button type="submit" disabled={replyBusy || !replyDraft.trim()} className={`${btn} disabled:cursor-wait disabled:opacity-60`}>{replyBusy ? "Sending reply…" : "Send Reply"}</button></div>
+            </form>}
+            <div className="mt-4 flex flex-wrap gap-2 border-t border-black/10 pt-4 dark:border-white/10">
+              <button type="button" onClick={() => markMessage(selected.id, statusOf(selected) === "unread" ? "read" : "unread")} className={btn2}>{statusOf(selected) === "unread" ? "Mark read" : "Mark unread"}</button>
+              {statusOf(selected) !== "archived" && <button type="button" onClick={archiveSelected} className={`${btn2} inline-flex items-center gap-2`}><FiArchive aria-hidden="true" /> Archive</button>}
+              <button type="button" onClick={deleteSelected} className="rounded-full border border-red-200 px-4 py-2 text-sm text-red-700 transition hover:bg-red-50 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-950/30">Delete</button>
+            </div>
+          </article> : <div className={`${card} grid h-full min-h-72 place-items-center text-center text-sm text-neutral-500`}><p>Select a message to view its details and reply.</p></div>}
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -1462,8 +1595,8 @@ const tabs = [
   },
   {
     id: "inbox",
-    label: "Inbox",
-    description: "Read and manage visitor messages.",
+    label: "Email Management",
+    description: "Review, reply to, and organize website messages.",
     Icon: FiInbox,
     Component: Inbox,
   },

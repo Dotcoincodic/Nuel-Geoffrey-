@@ -2,14 +2,9 @@ import { useState } from 'react'
 import { motion } from 'framer-motion'
 import { FiArrowLeft, FiHeart, FiPlay, FiSend, FiThumbsUp, FiVideo } from 'react-icons/fi'
 import { useStore } from './store'
+import { EmailAddress } from './email'
 import { PageShell, btnGhost, ease, fieldCls, fmtDate, btnPrimary } from './ui'
-
-const embedUrl = (u = '', autoplay = false) => {
-  const y = u.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([\w-]{11})/)
-  if (y) return `https://www.youtube.com/embed/${y[1]}?autoplay=${autoplay ? 1 : 0}`
-  const v = u.match(/vimeo\.com\/(\d+)/)
-  return v ? `https://player.vimeo.com/video/${v[1]}?autoplay=${autoplay ? 1 : 0}` : null
-}
+import { isDirectVideoUrl, normalizeMediaUrl, normalizeWebUrl, videoEmbedUrl, videoProviderName } from './media'
 
 /* ---------- Live videos ---------- */
 function Reaction({ icon: Icon, label, count, active, onClick }) {
@@ -25,7 +20,11 @@ function Reaction({ icon: Icon, label, count, active, onClick }) {
 function VideoCard({ v }) {
   const { react, reacted, sendMessage } = useStore()
   const [sent, setSent] = useState(false)
-  const embed = embedUrl(v.src, true)
+  const embed = videoEmbedUrl(v.src, true)
+  const source = normalizeMediaUrl(v.src)
+  const directVideo = isDirectVideoUrl(v.src)
+  const originalUrl = normalizeWebUrl(v.src)
+  const provider = videoProviderName(v.src)
   const submit = async (e) => {
     e.preventDefault()
     const f = e.currentTarget
@@ -36,9 +35,15 @@ function VideoCard({ v }) {
     <motion.article initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-60px' }} transition={{ duration: 0.7, ease }}
       className="overflow-hidden rounded-2xl border border-black/10 bg-paper-raised dark:border-white/10 dark:bg-night-raised">
       <div className="aspect-video bg-black">
-        {embed ? <iframe src={embed} title={v.title} className="h-full w-full" allow="autoplay; accelerometer; encrypted-media; picture-in-picture" allowFullScreen />
-          : <video src={v.src} poster={v.poster} controls autoPlay playsInline preload="auto" className="h-full w-full" />}
+        {embed ? <iframe src={embed} title={v.title} className="h-full w-full" allow="autoplay; accelerometer; encrypted-media; picture-in-picture; web-share" allowFullScreen />
+          : directVideo ? <video src={source} poster={normalizeMediaUrl(v.poster)} controls playsInline preload="metadata" className="h-full w-full" />
+            : <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-white">
+              <FiVideo aria-hidden="true" className="h-10 w-10 text-white/60" />
+              <p>This video is hosted on {provider}.</p>
+              {originalUrl && <a href={originalUrl} target="_blank" rel="noopener noreferrer" className="rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-ink hover:bg-primary-soft">Watch on {provider}</a>}
+            </div>}
       </div>
+      {embed && originalUrl && <a href={originalUrl} target="_blank" rel="noopener noreferrer" className="inline-flex p-4 text-sm text-primary hover:underline">Open original on {provider}</a>}
       <div className="grid gap-6 p-5 sm:p-7 md:grid-cols-5">
         <div className="md:col-span-3">
           <p className="text-xs text-neutral-500">Uploaded {fmtDate(v.date)}</p>
@@ -83,7 +88,7 @@ function VideoPreviewCard({ v, onSelect, index }) {
     >
       <div className="relative aspect-video overflow-hidden bg-neutral-950">
         {v.poster ? (
-          <img src={v.poster} alt="" loading="lazy" className="h-full w-full object-cover transition duration-700 group-hover:scale-105" />
+          <img src={normalizeMediaUrl(v.poster)} alt="" loading="lazy" className="h-full w-full object-cover transition duration-700 group-hover:scale-105" />
         ) : (
           <div aria-hidden="true" className="grid h-full w-full place-items-center bg-gradient-to-br from-neutral-800 via-neutral-950 to-black text-white/40">
             <FiVideo className="h-10 w-10" />
@@ -137,7 +142,7 @@ export function BlogPage() {
           {list.map((p, i) => (
             <motion.a key={p.id} href={`#/blog/${p.id}`} initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.6, ease, delay: (i % 2) * 0.1 }}
               className="group overflow-hidden rounded-2xl border border-black/10 bg-paper-raised dark:border-white/10 dark:bg-night-raised">
-              {p.cover && <div className="aspect-[16/9] overflow-hidden"><img src={p.cover} alt="" loading="lazy" className="h-full w-full object-cover transition duration-700 group-hover:scale-105" /></div>}
+              {p.cover && <div className="aspect-[16/9] overflow-hidden"><img src={normalizeMediaUrl(p.cover)} alt="" loading="lazy" className="h-full w-full object-cover transition duration-700 group-hover:scale-105" /></div>}
               <div className="p-5">
                 <p className="text-xs text-neutral-500">{fmtDate(p.date)}</p>
                 <h2 className="mt-1 text-xl font-semibold">{p.title}</h2>
@@ -162,7 +167,7 @@ export function PostPage({ id }) {
       <p className="mt-6 text-xs text-neutral-500">{fmtDate(p.date)}{p.updatedAt ? `, updated ${fmtDate(p.updatedAt)}` : ''}</p>
       <h1 className="mt-2 text-4xl font-semibold tracking-tight sm:text-5xl">{p.title}</h1>
       {p.caption && <p className="mt-4 text-lg text-neutral-600 dark:text-neutral-300">{p.caption}</p>}
-      {p.cover && <img src={p.cover} alt="" className="mt-8 w-full rounded-2xl object-cover" />}
+      {p.cover && <img src={normalizeMediaUrl(p.cover)} alt="" className="mt-8 w-full rounded-2xl object-cover" />}
       <div className="mt-8 space-y-5 whitespace-pre-line leading-relaxed">{p.body}</div>
     </div>
   )
@@ -173,12 +178,12 @@ export function LegalPage({ kind }) {
   const { settings } = useStore()
   const link = 'underline hover:text-primary'
   const privacy = [
-    ['Who we are', `${settings.name} is an artist studio based in ${settings.location}. Contact us at ${settings.email}.`],
+    ['Who we are', `${settings.name} is an artist studio based in ${settings.location}. Contact us at `],
     ['What we collect', 'Details you give us: your name, email, phone number and delivery address when you place an order, and the messages and comments you send through our forms. We also store your theme choice and cart in your browser.'],
     ['How we use it', 'To process and deliver orders, reply to your messages, and run the site. We do not sell your personal information.'],
     ['Payments', 'Card payments are handled by Paystack. We never see or store your card details. Paystack\'s own privacy policy applies to the payment.'],
     ['Google services', 'This site loads fonts from Google Fonts. Your browser contacts Google servers to retrieve the fonts, and your IP address is shared with Google. See the Google Privacy Policy at '],
-    ['Your choices', `You can ask us to see, correct or delete your information by emailing ${settings.email}.`],
+    ['Your choices', 'You can ask us to see, correct or delete your information by emailing '],
   ]
   const terms = [
     ['Using this site', 'By using this site you agree to these terms. If you do not agree, please do not use it.'],
@@ -201,6 +206,7 @@ export function LegalPage({ kind }) {
             <h2 className="text-lg font-semibold">{h}</h2>
             <p className="mt-1 text-neutral-600 dark:text-neutral-300">
               {t}
+              {(h === 'Who we are' || h === 'Your choices') && <><EmailAddress className={link} />.</>}
               {h === 'Google services' && (kind === 'privacy'
                 ? <a className={link} href="https://policies.google.com/privacy" target="_blank" rel="noreferrer">policies.google.com/privacy</a>
                 : <a className={link} href="https://policies.google.com/terms" target="_blank" rel="noreferrer">policies.google.com/terms</a>)}

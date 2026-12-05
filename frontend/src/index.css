@@ -39,15 +39,6 @@
   background: #f5f5f5;
 }
 
-#music :is(h2, h3, p, span, button, a) {
-  color: #E0A100;
-}
-
-#music h2,
-#music .music-description {
-  color: #fff;
-}
-
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; scroll-padding-top: 0; }
   .animate-marquee, .admin-plus-shake { animation: none; }

@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
-import { api, getToken, setToken } from './api'
+import { api, downloadMessageAttachment, getToken, setToken } from './api'
 
 export const money = (n) => '₦' + Number(n || 0).toLocaleString('en-NG')
 const read = (k, fallback) => { try { return JSON.parse(localStorage.getItem(k)) ?? fallback } catch { return fallback } }
@@ -444,7 +444,22 @@ export function StoreProvider({ children }) {
     },
 
     sendMessage: (m) => run(async () => { await api('/messages', { method: 'POST', body: m }); return true }),
-    markMessage: (id, read) => run(async () => { await api('/messages/' + id, { method: 'PATCH', body: { read } }); await loadAdmin() }),
+    markMessage: (id, status) => run(async () => {
+      const body = typeof status === 'boolean' ? { read: status } : { status }
+      await api('/messages/' + id, { method: 'PATCH', body })
+      await loadAdmin()
+    }),
+    archiveMessage: async (id) => {
+      await api(`/messages/${id}/archive`, { method: 'POST' })
+      await loadAdmin()
+      return true
+    },
+    replyMessage: async (id, message) => {
+      const saved = await api(`/messages/${id}/reply`, { method: 'POST', body: { message } })
+      await loadAdmin()
+      return saved
+    },
+    downloadMessageAttachment,
     removeMessage: (id) => run(async () => { await api('/messages/' + id, { method: 'DELETE' }); await loadAdmin() }),
   }
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>

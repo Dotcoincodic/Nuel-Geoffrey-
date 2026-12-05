@@ -48,8 +48,10 @@ The frontend example points to `http://localhost:4000/api`. The API defaults to 
 | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`         | No                           | Enables permanent production media uploads to Cloudinary. Keep the secret only on the backend.               |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD`                                                | For seeding                  | Initial or reset admin credentials. Do not put these in Vercel.                                              |
 | `PAYSTACK_SECRET_KEY`                                                          | No                           | Enables Paystack checkout and signed webhook verification. Without it, checkout uses the bank-transfer flow. |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | No                           | Sends order and contact emails. Without SMTP, notifications are logged by the API.                           |
-| `ADMIN_NOTIFY_EMAIL`, `BANK_DETAILS`                                           | No                           | Order/message notifications and bank transfer instructions.                                                  |
+| `EMAIL_PROVIDER_API_KEY`                                                       | No                           | Optional Resend API key for contact notifications and administrator replies. Keep it on the backend.        |
+| `EMAIL_FROM`                                                                   | No                           | Verified sender identity, for example `Studio <no-reply@your-verified-domain.com>`. Required for delivery.    |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | No                           | Optional SMTP delivery fallback; `MAIL_FROM` is retained for existing deployments.                           |
+| `ADMIN_NOTIFY_EMAIL`, `BANK_DETAILS`                                           | No                           | Notification recipient (defaults to `hello@nuelgeoffrey.com`) and bank transfer instructions.                |
 
 `backend/.env.example` has placeholder values. Never copy a real `.env` file to Vercel or commit it. Backend `.env` is ignored by Git.
 
@@ -85,7 +87,8 @@ Set the following in the Render service Environment page:
 - `FRONTEND_URL`: the exact deployed Vercel origin, without a path or trailing slash.
 - `CORS_ORIGIN`: optional additional explicit origins, comma-separated.
 - `PUBLIC_API_URL`: the Blueprint maps this to Render's public service URL.
-- `PAYSTACK_SECRET_KEY`, SMTP values, and notification settings when those features are enabled.
+- `EMAIL_PROVIDER_API_KEY` plus verified `EMAIL_FROM`, or the SMTP fallback values, and `ADMIN_NOTIFY_EMAIL` for message delivery.
+- `PAYSTACK_SECRET_KEY` when online checkout is enabled.
 - `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` for durable production admin uploads.
 
 Render supplies `PORT`; the API binds to `0.0.0.0`. CORS allows only the configured origins in production. Development also allows `http://localhost:5173` and `http://127.0.0.1:5173`. The API does not use cookie authentication, so cross-origin credentials are disabled.
@@ -116,8 +119,14 @@ Interactive OpenAPI/Swagger docs are available at `/api/docs`; health is checked
 | `GET`                              | `/api/orders`                                            | Admin bearer token      | List orders.                                                    |
 | `PATCH`                            | `/api/orders/:id`                                        | Admin bearer token      | Update order status.                                            |
 | `POST`                             | `/api/payments/webhook`                                  | Paystack HMAC signature | Process payment success events.                                 |
-| `POST`                             | `/api/messages`                                          | Public, rate-limited    | Submit a contact message or video comment.                      |
-| `GET`, `PATCH /:id`, `DELETE /:id` | `/api/messages`                                          | Admin bearer token      | Manage the inbox.                                               |
+| `POST`                             | `/api/messages`                                          | Public, rate-limited    | Submit a contact message or video comment; supports one PDF/JPEG/PNG/WebP attachment up to 5 MB. |
+| `GET`                              | `/api/messages?search=&status=&from=&to=`                | Admin bearer token      | Search and filter the message inbox.                            |
+| `GET`                              | `/api/messages/:id`                                       | Admin bearer token      | Read message details and attachment metadata.                   |
+| `GET`                              | `/api/messages/:id/attachment`                            | Admin bearer token      | Download a private message attachment.                           |
+| `PATCH`                             | `/api/messages/:id`                                       | Admin bearer token      | Mark read/unread or update message status.                       |
+| `POST`                              | `/api/messages/:id/reply`                                 | Admin bearer token      | Send and store an email reply.                                   |
+| `POST`                              | `/api/messages/:id/archive`                               | Admin bearer token      | Archive a message.                                               |
+| `DELETE`                            | `/api/messages/:id`                                       | Admin bearer token      | Soft-delete a message from the inbox.                            |
 | `POST`                             | `/api/videos/:id/react`                                  | Public, rate-limited    | Update a like/love count.                                       |
 | `POST`                             | `/api/uploads`                                           | Admin bearer token      | Upload image, video, or audio media.                            |
 
@@ -127,7 +136,8 @@ Order status transitions are constrained (`pending → paid/cancelled → shippe
 
 ## Verification
 
-From `backend/`, run `npm run build` and `npm run test:smoke`. From `frontend/`, run `npm run build`. The smoke suite uses in-memory model fakes and verifies key auth, authorization, checkout pricing/stock, Paystack signature, and message validation paths. A live MongoDB connection and actual Paystack, SMTP, Cloudinary, Render, and Vercel integration still require their external service configuration.
+Configure a Resend API key and verified `EMAIL_FROM`, or configure the SMTP fallback, before enabling contact email delivery. The public contact address is fixed to `hello@nuelgeoffrey.com`; `ADMIN_EMAIL` remains the separate initial admin-login address, while `ADMIN_NOTIFY_EMAIL` controls the receiving inbox.
 
-nuel_user_1
-password: NuelGeoffrey1
+The public message endpoint is limited to 5 submissions per minute per client and uses a hidden honeypot field. Optional attachments are restricted to one PDF/JPEG/PNG/WebP file up to 5 MB, checked against their file signatures, stored in MongoDB, and only downloadable by an authenticated administrator.
+
+From `backend/`, run `npm run build` and `npm run test:smoke`. From `frontend/`, run `npm run build`. The smoke suite uses in-memory model fakes and verifies key auth, authorization, checkout pricing/stock, Paystack signature, and message validation paths. A live MongoDB connection and actual Resend/SMTP, Paystack, Cloudinary, Render, and Vercel integrations still require their external service configuration.

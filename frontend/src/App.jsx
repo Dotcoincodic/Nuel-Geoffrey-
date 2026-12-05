@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { FiMenu, FiShoppingBag, FiX } from 'react-icons/fi'
 import { FaFacebookF, FaInstagram, FaTwitter, FaWhatsapp } from 'react-icons/fa'
@@ -10,11 +10,13 @@ import { Hero, Marquee, Gallery, Commissions, Music, About, Contact } from './Ho
 import { VideosPage, BlogPage, PostPage, LegalPage } from './pages'
 import Admin from './admin'
 import { wrap } from './ui'
+import { normalizeWebUrl } from './media'
+import { EmailComposer, EMAIL_COMPOSER_EVENT } from './email'
 import logo from './image/logo.PNG'
 
 const links = [
-  ['Home', '#top'], ['Gallery', '#gallery'], ['Videos', '#/videos'], ['Blog', '#/blog'],
-  ['Commissions', '#commissions'], ['Music', '#music'], ['About', '#about'], ['Contact', '#contact'],
+  ['Home', '#top'], ['Gallery', '#gallery'], ['Portfolio', '#/portfolio'],
+  ['Commission', '#commissions'], ['Videos', '#/videos'], ['Music', '#music'],
 ]
 
 /* ---------- Responsive navigation: desktop links, mobile menu, theme, cart. ---------- */
@@ -24,8 +26,8 @@ function Nav({ onCart }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
   const socials = [
-    [FaInstagram, 'Instagram', settings.instagram], [FaFacebookF, 'Facebook', settings.facebook],
-    [FaWhatsapp, 'WhatsApp', settings.whatsapp], [FaTwitter, 'Twitter', settings.twitter],
+    [FaInstagram, 'Instagram', normalizeWebUrl(settings.instagram)], [FaFacebookF, 'Facebook', normalizeWebUrl(settings.facebook)],
+    [FaWhatsapp, 'WhatsApp', normalizeWebUrl(settings.whatsapp)], [FaTwitter, 'Twitter', normalizeWebUrl(settings.twitter)],
   ].filter(([, , href]) => Boolean(href))
   useEffect(() => {
     const landed = () => setBump((b) => b + 1)
@@ -130,8 +132,8 @@ function Nav({ onCart }) {
 function Footer() {
   const { settings } = useStore()
   const socials = [
-    [FaInstagram, 'Instagram', settings.instagram], [FaFacebookF, 'Facebook', settings.facebook],
-    [FaWhatsapp, 'WhatsApp', settings.whatsapp], [FaTwitter, 'Twitter', settings.twitter],
+    [FaInstagram, 'Instagram', normalizeWebUrl(settings.instagram)], [FaFacebookF, 'Facebook', normalizeWebUrl(settings.facebook)],
+    [FaWhatsapp, 'WhatsApp', normalizeWebUrl(settings.whatsapp)], [FaTwitter, 'Twitter', normalizeWebUrl(settings.twitter)],
   ]
   const linkClass = 'transition-colors hover:text-primary'
   return (
@@ -145,7 +147,7 @@ function Footer() {
 
           <div className="space-y-3">
             <nav className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-white/65" aria-label="Footer">
-              <a className={linkClass} href="#about">About</a>
+              <a className={linkClass} href="#/portfolio">Portfolio</a>
               <a className={linkClass} href="#gallery">Gallery</a>
               <a className={linkClass} href="#/blog">Blog</a>
               <a className={linkClass} href="#contact">Contact</a>
@@ -178,6 +180,7 @@ function Footer() {
 
 function parse(h) {
   if (h.startsWith('#/admin')) return { page: 'admin' }
+  if (h === '#/portfolio') return { page: 'portfolio' }
   if (h === '#/videos') return { page: 'videos' }
   if (h === '#/blog') return { page: 'blog' }
   if (h === '#/privacy') return { page: 'privacy' }
@@ -189,6 +192,8 @@ function parse(h) {
 export default function App() {
   const [hash, setHash] = useState(window.location.hash)
   const [cartOpen, setCartOpen] = useState(false)
+  const [emailComposeOpen, setEmailComposeOpen] = useState(false)
+  const closeEmailComposer = useCallback(() => setEmailComposeOpen(false), [])
   useEffect(() => {
     const preventImageAction = (event) => {
       if (event.target instanceof HTMLImageElement) event.preventDefault()
@@ -205,6 +210,11 @@ export default function App() {
     window.addEventListener('hashchange', r)
     return () => window.removeEventListener('hashchange', r)
   }, [])
+  useEffect(() => {
+    const open = () => setEmailComposeOpen(true)
+    window.addEventListener(EMAIL_COMPOSER_EVENT, open)
+    return () => window.removeEventListener(EMAIL_COMPOSER_EVENT, open)
+  }, [])
   const route = parse(hash)
   // Pages start at the top. On the home page, jump to the section named in the hash (e.g. #gallery) after it renders.
   useEffect(() => {
@@ -218,7 +228,8 @@ export default function App() {
     <>
       <Nav onCart={() => setCartOpen(true)} />
       <main>
-        {route.page === 'home' && (<><Hero /><Marquee /><Gallery /><Commissions /><Music /><About /><Contact /></>)}
+        {route.page === 'home' && (<><Hero /><Marquee /><Gallery /><Commissions /><Music /><Contact /></>)}
+        {route.page === 'portfolio' && <About />}
         {route.page === 'videos' && <VideosPage />}
         {route.page === 'blog' && <BlogPage />}
         {route.page === 'post' && <PostPage id={route.id} />}
@@ -228,6 +239,7 @@ export default function App() {
       <CartDrawer open={cartOpen} onClose={() => setCartOpen(false)} />
       <FlyLayer />
       <PaymentReturn />
+      <EmailComposer open={emailComposeOpen} onClose={closeEmailComposer} />
     </>
   )
 }

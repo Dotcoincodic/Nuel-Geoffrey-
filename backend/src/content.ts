@@ -1,15 +1,19 @@
 import {
-  BadRequestException, Body, Controller, Delete, Get, Injectable, NotFoundException, Param, Patch, Post, Put, UseGuards,
+  BadRequestException, Body, Controller, Delete, Get, Injectable, NotFoundException, Param, Patch, Post, Put, Query, Res, UploadedFile, UseGuards, UseInterceptors,
 } from '@nestjs/common'
 import { InjectModel } from '@nestjs/mongoose'
+import { FileInterceptor } from '@nestjs/platform-express'
 import { Throttle } from '@nestjs/throttler'
-import { IsEmail, IsIn, IsOptional, IsString, MaxLength, MinLength } from 'class-validator'
+import { IsEmail, IsIn, IsOptional, IsString, Matches, MaxLength, MinLength, ValidateIf } from 'class-validator'
 import { isValidObjectId, Model } from 'mongoose'
+import { memoryStorage } from 'multer'
+import type { Response } from 'express'
+import { basename, extname } from 'path'
 import { AdminGuard } from './auth'
 import { DEFAULT_SETTINGS } from './defaults'
 import { MailService } from './mail'
-import { ApiBearerAuth, ApiBody, ApiOperation, ApiProperty, ApiTags } from '@nestjs/swagger'
-import { ContentBodyPipe, MarkMessageDto, SettingsBodyPipe, VideoReactionDto } from './content-dto'
+import { ApiBearerAuth, ApiBody, ApiConsumes, ApiOperation, ApiProperty, ApiTags } from '@nestjs/swagger'
+import { ContentBodyPipe, MarkMessageDto, ReplyMessageDto, SettingsBodyPipe, VideoReactionDto } from './content-dto'
 
 const clean = (b: any) => {
   const { id, _id, createdAt, updatedAt, __v, ...rest } = b || {}
@@ -66,10 +70,11 @@ export class SettingsService {
   async get() {
     const doc = await this.model.findOne({ key: 'site' })
     const { id, key, createdAt, updatedAt, ...rest } = doc ? doc.toJSON() : ({} as any)
-    return withoutPicsumImages({ ...DEFAULT_SETTINGS, ...rest })
+    return withoutPicsumImages({ ...DEFAULT_SETTINGS, ...rest, email: 'hello@nuelgeoffrey.com' })
   }
   async save(body: any) {
-    await this.model.findOneAndUpdate({ key: 'site' }, { $set: { ...clean(body), key: 'site' } }, { upsert: true, new: true })
+    const { email, ...editable } = clean(body)
+    await this.model.findOneAndUpdate({ key: 'site' }, { $set: { ...editable, key: 'site' } }, { upsert: true, new: true })
     return this.get()
   }
 }
@@ -121,18 +126,48 @@ export class VideoReactionsController {
 }
 
 export class CreateMessageDto {
-  @ApiProperty({ enum: ['contact', 'comment'] })
-  @IsIn(['contact', 'comment']) type: 'contact' | 'comment'
-  @ApiProperty({ maxLength: 100 })
-  @IsString() @MinLength(1) @MaxLength(100) name: string
+  @ApiProperty({ required: false, enum: ['contact', 'comment'], default: 'contact' })
+  @IsOptional() @IsIn(['contact', 'comment']) type?: 'contact' | 'comment'
+  @ApiProperty({ required: false, maxLength: 100 })
+  @ValidateIf((o) => o.type !== 'comment') @IsString() @MinLength(1) @MaxLength(100) @Matches(/^[^\r\n]+$/) fullName?: string
+  @ApiProperty({ required: false, maxLength: 100 })
+  @ValidateIf((o) => o.type === 'comment') @IsString() @MinLength(1) @MaxLength(100) @Matches(/^[^\r\n]+$/) name?: string
   @ApiProperty({ required: false })
-  @IsOptional() @IsEmail() email?: string
-  @ApiProperty({ maxLength: 3000 })
-  @IsString() @MinLength(1) @MaxLength(3000) message: string
-  @ApiProperty({ required: false })
+  @ValidateIf((o) => o.type !== 'comment') @IsEmail() @MaxLength(254) email?: string
+  @ApiProperty({ required: false, maxLength: 200 })
+  @ValidateIf((o) => o.type !== 'comment') @IsString() @MinLength(1) @MaxLength(200) @Matches(/^[^\r\n]+$/) subject?: string
+  @ApiProperty({ maxLength: 5000 })
+  @IsString() @MinLength(1) @MaxLength(5000) @Matches(/\S/, { message: 'Message cannot be blank' }) message: string
+  @ApiProperty({ required: false, maxLength: 60 })
   @IsOptional() @IsString() @MaxLength(60) videoId?: string
-  @ApiProperty({ required: false })
+  @ApiProperty({ required: false, maxLength: 200 })
   @IsOptional() @IsString() @MaxLength(200) videoTitle?: string
+  @ApiProperty({ required: false, maxLength: 120 })
+  @IsOptional() @IsString() @MaxLength(120) website?: string
+}
+
+const ATTACHMENTS: Record<string, { ext: string; valid: (data: Buffer) => boolean }> = {
+  'application/pdf': { ext: '.pdf', valid: (data) => data.subarray(0, 5).toString() === '%PDF-' },
+  'image/jpeg': { ext: '.jpg', valid: (data) => data.length >= 3 && data[0] === 0xff && data[1] === 0xd8 && data[2] === 0xff },
+  'image/png': { ext: '.png', valid: (data) => data.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])) },
+  'image/webp': { ext: '.webp', valid: (data) => data.subarray(0, 4).toString() === 'RIFF' && data.subarray(8, 12).toString() === 'WEBP' },
+}
+const attachmentOptions = {
+  storage: memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024, files: 1 },
+  fileFilter: (_req: any, file: Express.Multer.File, cb: (error: Error | null, acceptFile: boolean) => void) =>
+    ATTACHMENTS[file.mimetype] ? cb(null, true) : cb(new BadRequestException('Attach a PDF, JPEG, PNG, or WebP file.'), false),
+}
+const normalizeText = (value: string) => value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').trim()
+const safeMessage = (doc: any) => {
+  const value = doc?.toObject ? doc.toObject() : doc?.toJSON ? doc.toJSON() : { ...doc }
+  if (!value) return value
+  const { __v, ...record } = value
+  if (record._id && !record.id) record.id = String(record._id)
+  delete record._id
+  record.status ||= record.read ? 'read' : 'unread'
+  record.attachments = (record.attachments || []).map(({ data, ...metadata }: any) => metadata)
+  return record
 }
 
 @Controller('messages')
@@ -140,24 +175,174 @@ export class CreateMessageDto {
 export class MessagesController {
   constructor(@InjectModel('Message') private model: Model<any>, private mail: MailService) {}
 
-  @Throttle({ default: { limit: 10, ttl: 60000 } })
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
   @Post()
+  @ApiConsumes('application/json', 'multipart/form-data')
   @ApiOperation({ summary: 'Submit a contact message or video comment' })
-  async create(@Body() dto: CreateMessageDto) {
-    const m = await this.model.create({ ...dto, read: false })
-    this.mail.newMessage(m.toJSON())
-    return { ok: true }
+  @UseInterceptors(FileInterceptor('attachment', attachmentOptions))
+  async create(@Body() dto: CreateMessageDto, @UploadedFile() file?: Express.Multer.File) {
+    if (dto.website?.trim()) return { ok: true }
+    const type = dto.type || 'contact'
+    const fullName = normalizeText(dto.fullName || dto.name || '')
+    const message = normalizeText(dto.message)
+    if (type === 'contact' && (!fullName || !dto.subject?.trim() || !dto.email?.trim() || !message)) {
+      throw new BadRequestException('Full name, email, subject, and message are required.')
+    }
+    if (file && type === 'comment') throw new BadRequestException('Attachments are available on contact messages only.')
+    if (file && !ATTACHMENTS[file.mimetype]?.valid(file.buffer)) {
+      throw new BadRequestException('The attachment content does not match its declared file type.')
+    }
+    const subject = type === 'contact'
+      ? normalizeText(dto.subject || '')
+      : `Comment on ${normalizeText(dto.videoTitle || 'a video')}`
+    const attachment = file ? {
+      filename: `${basename(file.originalname || 'attachment', extname(file.originalname || '')).replace(/[^a-zA-Z0-9 _.-]/g, '').trim().slice(0, 80) || 'attachment'}${ATTACHMENTS[file.mimetype].ext}`,
+      mimetype: file.mimetype,
+      size: file.size,
+      data: file.buffer,
+    } : undefined
+    const m = await this.model.create({
+      type,
+      fullName: type === 'contact' ? fullName : undefined,
+      name: type === 'contact' ? fullName : normalizeText(dto.name || ''),
+      email: dto.email?.trim().toLowerCase(),
+      subject,
+      message,
+      videoId: dto.videoId,
+      videoTitle: dto.videoTitle,
+      attachments: attachment ? [attachment] : [],
+      status: 'unread',
+      read: false,
+      isDeleted: false,
+      ...(type === 'contact' ? { deliveryStatus: 'pending' } : {}),
+    })
+    if (type === 'comment') {
+      this.mail.newMessage(m.toJSON())
+      return { ok: true }
+    }
+
+    try {
+      await this.mail.sendContactMessage(m.toObject ? m.toObject() : m.toJSON())
+      await this.model.findByIdAndUpdate(m._id || m.id, { $set: { deliveryStatus: 'sent' } }, { new: true })
+      return { ok: true }
+    } catch (error) {
+      await this.model.findByIdAndUpdate(m._id || m.id, { $set: { deliveryStatus: 'failed' } }, { new: true })
+      throw error
+    }
   }
-  @UseGuards(AdminGuard) @ApiBearerAuth() @Get() @ApiOperation({ summary: 'List messages (admin)' }) list() { return this.model.find().sort({ createdAt: -1 }) }
-  @UseGuards(AdminGuard) @ApiBearerAuth() @Patch(':id') @ApiOperation({ summary: 'Update message read state (admin)' })
+
+  @UseGuards(AdminGuard) @ApiBearerAuth() @Get() @ApiOperation({ summary: 'Search and filter messages (admin)' })
+  async list(
+    @Query('search') search = '',
+    @Query('status') status = '',
+    @Query('from') from = '',
+    @Query('to') to = '',
+  ) {
+    const filter: any = { isDeleted: { $ne: true } }
+    const clauses: any[] = []
+    const cleanSearch = String(search).trim().slice(0, 120)
+    if (cleanSearch) {
+      const escaped = cleanSearch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      clauses.push({ $or: [
+        { fullName: { $regex: escaped, $options: 'i' } },
+        { name: { $regex: escaped, $options: 'i' } },
+        { email: { $regex: escaped, $options: 'i' } },
+        { subject: { $regex: escaped, $options: 'i' } },
+      ] })
+    }
+    if (status && status !== 'all') {
+      if (!['unread', 'read', 'replied', 'archived'].includes(status)) throw new BadRequestException('Invalid message status filter.')
+      if (status === 'unread') clauses.push({ $or: [{ status: 'unread' }, { status: { $exists: false }, read: { $ne: true } }] })
+      else if (status === 'read') clauses.push({ $or: [{ status: 'read' }, { status: { $exists: false }, read: true }] })
+      else clauses.push({ status })
+    }
+    const dateRange: any = {}
+    if (from) {
+      const date = new Date(from)
+      if (!Number.isFinite(date.getTime())) throw new BadRequestException('Invalid start date.')
+      dateRange.$gte = date
+    }
+    if (to) {
+      const date = new Date(to)
+      if (!Number.isFinite(date.getTime())) throw new BadRequestException('Invalid end date.')
+      date.setUTCHours(23, 59, 59, 999)
+      dateRange.$lte = date
+    }
+    if (Object.keys(dateRange).length) filter.createdAt = dateRange
+    if (clauses.length === 1) Object.assign(filter, clauses[0])
+    if (clauses.length > 1) filter.$and = clauses
+    const query: any = this.model.find(filter)
+    const records = await (typeof query.sort === 'function' ? query.sort({ createdAt: -1 }) : query)
+    return records.map(safeMessage)
+  }
+
+  @UseGuards(AdminGuard) @ApiBearerAuth() @Get(':id') @ApiOperation({ summary: 'Get one message (admin)' })
+  async getOne(@Param('id') id: string) {
+    checkId(id)
+    const message = await this.model.findOne({ _id: id, isDeleted: { $ne: true } })
+    if (!message) throw new NotFoundException()
+    return safeMessage(message)
+  }
+
+  @UseGuards(AdminGuard) @ApiBearerAuth() @Get(':id/attachment') @ApiOperation({ summary: 'Download a message attachment (admin)' })
+  async downloadAttachment(@Param('id') id: string, @Res() res: Response) {
+    checkId(id)
+    const message = await this.model.findOne({ _id: id, isDeleted: { $ne: true } })
+    if (!message) throw new NotFoundException()
+    const record = message.toObject ? message.toObject() : message
+    const file = record.attachments?.[0]
+    if (!file?.data) throw new NotFoundException('Attachment not found.')
+    const filename = String(file.filename || 'attachment').replace(/["\\\r\n]/g, '_')
+    res.setHeader('Content-Type', ATTACHMENTS[file.mimetype] ? file.mimetype : 'application/octet-stream')
+    res.setHeader('Content-Length', String(file.size || file.data.length || 0))
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"; filename*=UTF-8''${encodeURIComponent(filename)}`)
+    res.setHeader('X-Content-Type-Options', 'nosniff')
+    res.setHeader('Cache-Control', 'private, no-store')
+    res.send(file.data)
+  }
+
+  @UseGuards(AdminGuard) @ApiBearerAuth() @Patch(':id') @ApiOperation({ summary: 'Update message status (admin)' })
   async mark(@Param('id') id: string, @Body() b: MarkMessageDto) {
     checkId(id)
-    return this.model.findByIdAndUpdate(id, { $set: { read: Boolean(b?.read) } }, { new: true })
+    const status = b?.status || (typeof b?.read === 'boolean' ? (b.read ? 'read' : 'unread') : '')
+    if (!status) throw new BadRequestException('A message status is required.')
+    const updated = await this.model.findOneAndUpdate(
+      { _id: id, isDeleted: { $ne: true } },
+      { $set: { status, read: ['read', 'replied', 'archived'].includes(status), ...(status === 'archived' ? { archivedAt: new Date() } : {}) } },
+      { new: true },
+    )
+    if (!updated) throw new NotFoundException()
+    return safeMessage(updated)
   }
-  @UseGuards(AdminGuard) @ApiBearerAuth() @Delete(':id') @ApiOperation({ summary: 'Delete a message (admin)' })
+
+  @UseGuards(AdminGuard) @ApiBearerAuth() @Post(':id/archive') @ApiOperation({ summary: 'Archive a message (admin)' })
+  async archive(@Param('id') id: string) {
+    return this.mark(id, { status: 'archived' })
+  }
+
+  @UseGuards(AdminGuard) @ApiBearerAuth() @Post(':id/reply') @ApiOperation({ summary: 'Reply to a message (admin)' })
+  async reply(@Param('id') id: string, @Body() dto: ReplyMessageDto) {
+    checkId(id)
+    const message = await this.model.findOne({ _id: id, isDeleted: { $ne: true } })
+    if (!message) throw new NotFoundException()
+    const record = message.toObject ? message.toObject() : message
+    if (!record.email) throw new BadRequestException('This sender did not provide an email address.')
+    const reply = normalizeText(dto.message)
+    if (!reply) throw new BadRequestException('Reply message cannot be blank.')
+    await this.mail.sendReply(record, reply)
+    const now = new Date()
+    const updated = await this.model.findByIdAndUpdate(id, {
+      $set: { status: 'replied', read: true, repliedAt: now },
+      $push: { replies: { message: reply, createdAt: now } },
+    }, { new: true })
+    return safeMessage(updated)
+  }
+
+  @UseGuards(AdminGuard) @ApiBearerAuth() @Delete(':id') @ApiOperation({ summary: 'Soft-delete a message (admin)' })
   async remove(@Param('id') id: string) {
     checkId(id)
-    await this.model.findByIdAndDelete(id)
+    const updated = await this.model.findByIdAndUpdate(id, { $set: { isDeleted: true, deletedAt: new Date() } }, { new: true })
+    if (!updated) throw new NotFoundException()
     return { ok: true }
   }
 }

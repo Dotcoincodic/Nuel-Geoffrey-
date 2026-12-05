@@ -5,7 +5,7 @@ export const artist = {
   name: "Artist Name",
   tagline: "Paintings that hold on to light.",
   location: "Lagos, Nigeria",
-  email: "hello@artistname.com",
+  email: "hello@nuelgeoffrey.com",
   bio: "I paint large, textured canvases and make music in the same studio. Every piece is made to order or released as a one-off original. Replace this with your own story, exhibitions and press.",
   socials: [
     { label: "Instagram", href: "#" },
