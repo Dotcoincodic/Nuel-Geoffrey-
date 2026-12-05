@@ -239,7 +239,7 @@ function GalleryCard({ w, onOpen }) {
   }
 
   return (
-    <article className="flex h-full flex-col rounded-3xl bg-paper-raised p-4 shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-xl dark:bg-night-raised sm:p-5">
+    <article className="client-card-tilt flex h-full flex-col rounded-3xl bg-paper-raised p-4 shadow-sm hover:shadow-xl dark:bg-night-raised sm:p-5">
       <div className="relative">
         <button type="button" onClick={() => onOpen(w)} aria-label={`View ${w.title}`} className="block w-full text-left">
           <div ref={imageFrameRef} className="relative aspect-[4/5] max-h-[58svh] overflow-hidden rounded-2xl bg-neutral-100 dark:bg-night">
@@ -329,10 +329,12 @@ export function Commissions() {
         <p className="mt-3 max-w-lg text-sm text-neutral-600 dark:text-neutral-300">Have something specific in mind? Here is how it works.</p>
         <ol className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {steps.map((s, i) => (
-            <motion.li key={s.title} initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-60px' }} transition={{ duration: 0.6, ease, delay: i * 0.1 }} className="rounded-2xl border border-black/10 bg-paper p-6 dark:border-white/10 dark:bg-night">
-              <span className="text-3xl font-semibold text-primary">{i + 1}</span>
-              <h3 className="mt-3 font-medium">{s.title}</h3>
-              <p className="mt-2 text-sm text-neutral-600 dark:text-neutral-300">{s.text}</p>
+            <motion.li key={s.title} initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-60px' }} transition={{ duration: 0.6, ease, delay: i * 0.1 }} className="h-full">
+              <div className="client-card-tilt h-full rounded-2xl border border-black/10 bg-paper p-6 dark:border-white/10 dark:bg-night">
+                <span className="text-3xl font-semibold text-primary">{i + 1}</span>
+                <h3 className="mt-3 font-medium">{s.title}</h3>
+                <p className="mt-2 text-sm text-neutral-600 dark:text-neutral-300">{s.text}</p>
+              </div>
             </motion.li>
           ))}
         </ol>
@@ -489,8 +491,7 @@ function MusicPlayer({ tracks, settings }) {
       <div className="mx-auto w-full max-w-4xl px-5 sm:px-8">
         <div className="mb-5 flex items-end justify-between gap-4 sm:mb-7">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.24em] text-neutral-500 dark:text-neutral-400">Studio releases</p>
-            <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">Music</h2>
+            <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">Music</h2>
           </div>
           <span className="pb-1 text-sm text-neutral-500 dark:text-neutral-400">{tracks.length} {tracks.length === 1 ? 'track' : 'tracks'}</span>
         </div>
@@ -657,12 +658,14 @@ export function About() {
         <div aria-hidden="true" className="absolute -right-5 top-[28%] z-0 h-40 w-20 rounded-full border border-primary/40 shadow-[0_0_28px_rgba(224,161,0,0.25)]" />
         <div aria-hidden="true" className="absolute inset-4 z-0 translate-x-3 translate-y-3 rotate-3 rounded-[2rem] border border-white/10 bg-neutral-900/80 shadow-xl" />
         <div aria-hidden="true" className="absolute left-1/2 top-0 z-20 h-1 w-3/4 -translate-x-1/2 rounded-full bg-primary-soft shadow-[0_0_28px_rgba(224,161,0,0.85)]" />
-        <motion.div initial={{ opacity: 0, x: -30 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }} transition={{ duration: 0.8, ease }} className="relative z-10 rounded-[2rem] border border-white/10 bg-neutral-950 p-3 shadow-2xl">
+        <div className="client-card-tilt relative z-10 rounded-[2rem] border border-white/10 bg-neutral-950 p-3 shadow-2xl">
+        <motion.div initial={{ opacity: 0, x: -30 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }} transition={{ duration: 0.8, ease }}>
           <div className="relative aspect-[4/5] overflow-hidden rounded-[1.5rem] bg-gradient-to-br from-neutral-800 via-neutral-900 to-black">
             {settings.aboutImage ? <img src={normalizeMediaUrl(settings.aboutImage)} alt="The artist in the studio" loading="lazy" className="absolute inset-0 h-full w-full object-cover" /> : <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-br from-neutral-700 via-neutral-900 to-primary/20" />}
             <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-black/15" />
           </div>
         </motion.div>
+        </div>
       </div>
       <div>
         <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl md:text-4xl">About</h2>

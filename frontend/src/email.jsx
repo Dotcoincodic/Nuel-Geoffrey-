@@ -125,8 +125,7 @@ export function EmailComposer({ open, onClose }) {
           >
             <div className="flex items-start justify-between gap-4">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">Contact the studio</p>
-                <h2 id="email-compose-title" className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">Let&apos;s Start a Conversation</h2>
+                <h2 id="email-compose-title" className="text-2xl font-semibold tracking-tight sm:text-3xl">Let&apos;s Start a Conversation</h2>
                 <p id="email-compose-description" className="mt-3 max-w-xl text-sm leading-6 text-neutral-600 dark:text-neutral-300">
                   Have a question, business proposal, collaboration opportunity, or simply want to get in touch? Send a message directly and I&apos;ll get back to you as soon as possible.
                 </p>
