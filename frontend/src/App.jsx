@@ -6,7 +6,8 @@ import { useStore } from './store'
 import { ThemeToggle } from './theme'
 import { CartDrawer, PaymentReturn } from './cart'
 import { FlyLayer } from './fly'
-import { Hero, Marquee, Gallery, Commissions, Music, About, Contact } from './Home'
+import { Hero, Marquee, Gallery, Commissions, Music, Contact } from './Home'
+import { PortfolioPage } from './portfolio-page'
 import { VideosPage, BlogPage, PostPage, LegalPage } from './pages'
 import Admin from './admin'
 import { wrap } from './ui'
@@ -229,7 +230,7 @@ export default function App() {
       <Nav onCart={() => setCartOpen(true)} />
       <main>
         {route.page === 'home' && (<><Hero /><Marquee /><Gallery /><Commissions /><Music /><Contact /></>)}
-        {route.page === 'portfolio' && <About />}
+        {route.page === 'portfolio' && <PortfolioPage />}
         {route.page === 'videos' && <VideosPage />}
         {route.page === 'blog' && <BlogPage />}
         {route.page === 'post' && <PostPage id={route.id} />}

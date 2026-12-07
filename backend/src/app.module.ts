@@ -9,6 +9,7 @@ import {
   crud,
   MessagesController,
   PublicController,
+  PortfolioController,
   SettingsService,
   VideoReactionsController,
 } from "./content";
@@ -39,6 +40,7 @@ import { HealthController } from "./health";
     AuthController,
     HealthController,
     PublicController,
+    PortfolioController,
     VideoReactionsController,
     MessagesController,
     OrdersController,

@@ -1,5 +1,5 @@
 import {
-  BadRequestException, Body, Controller, Delete, Get, Injectable, NotFoundException, Param, Patch, Post, Put, Query, Res, UploadedFile, UseGuards, UseInterceptors,
+  BadRequestException, Body, Controller, Delete, Get, Injectable, NotFoundException, Param, Patch, Post, Put, Query, Res, UploadedFile, UseGuards, UseInterceptors, ValidationPipe,
 } from '@nestjs/common'
 import { InjectModel } from '@nestjs/mongoose'
 import { FileInterceptor } from '@nestjs/platform-express'
@@ -13,7 +13,7 @@ import { AdminGuard } from './auth'
 import { DEFAULT_SETTINGS } from './defaults'
 import { MailService } from './mail'
 import { ApiBearerAuth, ApiBody, ApiConsumes, ApiOperation, ApiProperty, ApiTags } from '@nestjs/swagger'
-import { ContentBodyPipe, MarkMessageDto, ReplyMessageDto, SettingsBodyPipe, VideoReactionDto } from './content-dto'
+import { ContentBodyPipe, MarkMessageDto, PortfolioGalleryBodyDto, PortfolioProjectBodyDto, ReplyMessageDto, SettingsBodyPipe, VideoReactionDto } from './content-dto'
 
 const clean = (b: any) => {
   const { id, _id, createdAt, updatedAt, __v, ...rest } = b || {}
@@ -26,10 +26,12 @@ const isPicsumUrl = (value: unknown): value is string =>
   typeof value === 'string' && /^https?:\/\/(?:www\.)?picsum\.photos(?:\/|$)/i.test(value.trim())
 const withoutPicsumImages = (record: any) => {
   const result = typeof record?.toJSON === 'function' ? record.toJSON() : { ...record }
-  for (const field of ['image', 'cover', 'poster', 'heroImage', 'aboutImage']) {
+  for (const field of ['image', 'cover', 'coverImage', 'poster', 'heroImage', 'aboutImage']) {
     if (isPicsumUrl(result[field])) result[field] = ''
   }
   if (Array.isArray(result.heroImages)) result.heroImages = result.heroImages.filter((url: unknown) => !isPicsumUrl(url))
+  if (Array.isArray(result.profileImages)) result.profileImages = result.profileImages.filter((url: unknown) => !isPicsumUrl(url))
+  if (Array.isArray(result.images)) result.images = result.images.filter((image: any) => !isPicsumUrl(image?.url))
   return result
 }
 
@@ -70,12 +72,99 @@ export class SettingsService {
   async get() {
     const doc = await this.model.findOne({ key: 'site' })
     const { id, key, createdAt, updatedAt, ...rest } = doc ? doc.toJSON() : ({} as any)
-    return withoutPicsumImages({ ...DEFAULT_SETTINGS, ...rest, email: 'hello@nuelgeoffrey.com' })
+    const settings = { ...DEFAULT_SETTINGS, ...rest, email: 'hello@nuelgeoffrey.com' }
+    if (settings.name === 'Artist Name') settings.name = DEFAULT_SETTINGS.name
+    if (typeof settings.bio === 'string' && settings.bio.includes('Replace this with your own story')) settings.bio = DEFAULT_SETTINGS.bio
+    return withoutPicsumImages(settings)
   }
   async save(body: any) {
     const { email, ...editable } = clean(body)
     await this.model.findOneAndUpdate({ key: 'site' }, { $set: { ...editable, key: 'site' } }, { upsert: true, new: true })
     return this.get()
+  }
+}
+
+@Controller('portfolio')
+@ApiTags('portfolio')
+export class PortfolioController {
+  constructor(
+    @InjectModel('PortfolioProject') private projects: Model<any>,
+    @InjectModel('PortfolioGallery') private galleries: Model<any>,
+  ) {}
+
+  @Get()
+  @ApiOperation({ summary: 'Read published portfolio projects and galleries' })
+  async publicContent() {
+    const [projects, galleries] = await Promise.all([
+      this.projects.find({ status: 'published' }).sort({ displayOrder: 1, createdAt: -1 }),
+      this.galleries.find({ status: 'published' }).sort({ displayOrder: 1, createdAt: -1 }),
+    ])
+    return { projects: projects.map(withoutPicsumImages), galleries: galleries.map(withoutPicsumImages) }
+  }
+
+  @UseGuards(AdminGuard) @ApiBearerAuth()
+  @Get('admin')
+  @ApiOperation({ summary: 'List all portfolio content, including drafts (admin)' })
+  async adminContent() {
+    const [projects, galleries] = await Promise.all([
+      this.projects.find().sort({ displayOrder: 1, updatedAt: -1 }),
+      this.galleries.find().sort({ displayOrder: 1, updatedAt: -1 }),
+    ])
+    return { projects: projects.map(withoutPicsumImages), galleries: galleries.map(withoutPicsumImages) }
+  }
+
+  @UseGuards(AdminGuard) @ApiBearerAuth() @ApiBody({ type: PortfolioProjectBodyDto })
+  @Post('admin/projects')
+  @ApiOperation({ summary: 'Create a portfolio project (admin)' })
+  async createProject(@Body(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true })) body: PortfolioProjectBodyDto) {
+    return withoutPicsumImages(await this.projects.create(body))
+  }
+
+  @UseGuards(AdminGuard) @ApiBearerAuth() @ApiBody({ type: PortfolioProjectBodyDto })
+  @Put('admin/projects/:id')
+  @ApiOperation({ summary: 'Update a portfolio project (admin)' })
+  async updateProject(@Param('id') id: string, @Body(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true })) body: PortfolioProjectBodyDto) {
+    checkId(id)
+    const doc = await this.projects.findByIdAndUpdate(id, { $set: body }, { new: true, runValidators: true })
+    if (!doc) throw new NotFoundException()
+    return withoutPicsumImages(doc)
+  }
+
+  @UseGuards(AdminGuard) @ApiBearerAuth()
+  @Delete('admin/projects/:id')
+  @ApiOperation({ summary: 'Delete a portfolio project (admin)' })
+  async deleteProject(@Param('id') id: string) {
+    checkId(id)
+    const doc = await this.projects.findByIdAndDelete(id)
+    if (!doc) throw new NotFoundException()
+    return { ok: true }
+  }
+
+  @UseGuards(AdminGuard) @ApiBearerAuth() @ApiBody({ type: PortfolioGalleryBodyDto })
+  @Post('admin/galleries')
+  @ApiOperation({ summary: 'Create a portfolio gallery (admin)' })
+  async createGallery(@Body(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true })) body: PortfolioGalleryBodyDto) {
+    return withoutPicsumImages(await this.galleries.create(body))
+  }
+
+  @UseGuards(AdminGuard) @ApiBearerAuth() @ApiBody({ type: PortfolioGalleryBodyDto })
+  @Put('admin/galleries/:id')
+  @ApiOperation({ summary: 'Update a portfolio gallery (admin)' })
+  async updateGallery(@Param('id') id: string, @Body(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true })) body: PortfolioGalleryBodyDto) {
+    checkId(id)
+    const doc = await this.galleries.findByIdAndUpdate(id, { $set: body }, { new: true, runValidators: true })
+    if (!doc) throw new NotFoundException()
+    return withoutPicsumImages(doc)
+  }
+
+  @UseGuards(AdminGuard) @ApiBearerAuth()
+  @Delete('admin/galleries/:id')
+  @ApiOperation({ summary: 'Delete a portfolio gallery (admin)' })
+  async deleteGallery(@Param('id') id: string) {
+    checkId(id)
+    const doc = await this.galleries.findByIdAndDelete(id)
+    if (!doc) throw new NotFoundException()
+    return { ok: true }
   }
 }
 

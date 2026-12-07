@@ -328,7 +328,7 @@ function CurrentPageLoadingSkeleton() {
 export function StoreProvider({ children }) {
   const [pub, setPub] = useState(null)
   const [err, setErr] = useState('')
-  const [adminData, setAdminData] = useState({ orders: [], messages: [] })
+  const [adminData, setAdminData] = useState({ orders: [], messages: [], portfolio: { projects: [], galleries: [] } })
   const [adminLoading, setAdminLoading] = useState(false)
   const [adminError, setAdminError] = useState('')
   const [isAdmin, setIsAdmin] = useState(Boolean(getToken()))
@@ -336,14 +336,18 @@ export function StoreProvider({ children }) {
   const [reacted, setReacted] = useState(() => read('artist-reacted-v1', []))
 
   const loadPublic = useCallback(async () => {
-    try { setPub(await api('/public')); setErr('') } catch (e) { setErr(e.message) }
+    try {
+      const [content, portfolio] = await Promise.all([api('/public'), api('/portfolio')])
+      setPub({ ...content, portfolio })
+      setErr('')
+    } catch (e) { setErr(e.message) }
   }, [])
   const loadAdmin = useCallback(async () => {
     setAdminLoading(true)
     setAdminError('')
     try {
-      const [orders, messages] = await Promise.all([api('/orders'), api('/messages')])
-      setAdminData({ orders, messages })
+      const [orders, messages, portfolio] = await Promise.all([api('/orders'), api('/messages'), api('/portfolio/admin')])
+      setAdminData({ orders, messages, portfolio })
     } catch (e) {
       setAdminError(e.message)
       throw e
@@ -351,7 +355,7 @@ export function StoreProvider({ children }) {
       setAdminLoading(false)
     }
   }, [])
-  const logout = useCallback(() => { setToken(null); setIsAdmin(false); setAdminData({ orders: [], messages: [] }); setAdminError('') }, [])
+  const logout = useCallback(() => { setToken(null); setIsAdmin(false); setAdminData({ orders: [], messages: [], portfolio: { projects: [], galleries: [] } }); setAdminError('') }, [])
   const refreshAdmin = useCallback(() => loadAdmin().catch(() => {}), [loadAdmin])
 
   useEffect(() => { loadPublic() }, [loadPublic])
@@ -383,6 +387,16 @@ export function StoreProvider({ children }) {
     return saved
   })
   const remover = (path) => (id) => run(async () => { await api(`${path}/${id}`, { method: 'DELETE' }); await loadPublic() })
+  const portfolioSaver = (collection) => (item) => run(async () => {
+    const path = `/portfolio/admin/${collection}`
+    const saved = item.id ? await api(`${path}/${item.id}`, { method: 'PUT', body: item }) : await api(path, { method: 'POST', body: item })
+    await Promise.all([loadPublic(), loadAdmin()])
+    return saved
+  })
+  const portfolioRemover = (collection) => (id) => run(async () => {
+    await api(`/portfolio/admin/${collection}/${id}`, { method: 'DELETE' })
+    await Promise.all([loadPublic(), loadAdmin()])
+  })
 
   const cartLines = cart
     .map((c) => {
@@ -396,7 +410,9 @@ export function StoreProvider({ children }) {
 
   const value = {
     works: pub.works, tracks: pub.tracks, videos: pub.videos, posts: pub.posts, settings: pub.settings,
+    portfolioProjects: pub.portfolio?.projects || [], portfolioGalleries: pub.portfolio?.galleries || [],
     orders: adminData.orders, messages: adminData.messages, adminLoading, adminError, refreshAdmin,
+    portfolioAdmin: adminData.portfolio,
     cart, cartLines, subtotal, reacted, isAdmin,
 
     login: async (email, password) => {
@@ -412,6 +428,8 @@ export function StoreProvider({ children }) {
     saveTrack: saver('/tracks'), removeTrack: remover('/tracks'),
     saveVideo: saver('/videos'), removeVideo: remover('/videos'),
     savePost: saver('/posts'), removePost: remover('/posts'),
+    savePortfolioProject: portfolioSaver('projects'), removePortfolioProject: portfolioRemover('projects'),
+    savePortfolioGallery: portfolioSaver('galleries'), removePortfolioGallery: portfolioRemover('galleries'),
     saveSettings: (s) => run(async () => { const saved = await api('/settings', { method: 'PUT', body: s }); await loadPublic(); return saved }),
 
     addToCart: (work, option) =>

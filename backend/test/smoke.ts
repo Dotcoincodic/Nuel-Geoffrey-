@@ -9,7 +9,7 @@ import * as bcrypt from 'bcryptjs'
 import { createHmac } from 'crypto'
 import { Types } from 'mongoose'
 import { AdminGuard, AuthController } from '../src/auth'
-import { crud, MessagesController, PublicController, SettingsService, VideoReactionsController } from '../src/content'
+import { crud, MessagesController, PortfolioController, PublicController, SettingsService, VideoReactionsController } from '../src/content'
 import { MailService } from '../src/mail'
 import { OrdersController, OrdersService } from '../src/orders'
 import { HealthController } from '../src/health'
@@ -55,6 +55,7 @@ class Fake {
   async findOne(q: any) { return this.docs.find((x) => match(x.d, q)) || null }
   async findById(id: any) { return this.findOne({ _id: id }) }
   async findByIdAndUpdate(id: any, update: any) { const doc = await this.findById(id); if (doc) applyUpdate(doc, update); return doc }
+  async findByIdAndDelete(id: any) { const doc = await this.findById(id); if (doc) this.docs = this.docs.filter((item) => item !== doc); return doc }
   async findOneAndUpdate(q: any, u: any, o?: any) { let doc = await this.findOne(q); if (!doc && o?.upsert) doc = await this.create(q); if (doc) applyUpdate(doc, u); return doc }
   async updateMany(q: any, u: any) { this.docs.filter((x) => match(x.d, q)).forEach((x) => x.set(u.$set)); return {} }
   async deleteOne(q: any) { this.docs = this.docs.filter((x) => !match(x.d, q)); return {} }
@@ -98,12 +99,12 @@ async function main() {
     sendReply: async (message: any, reply: string) => { mailEvents.replies.push({ email: message.email, reply }) },
     newMessage: () => {}, orderPlacedUnpaid: () => {}, orderPaid: () => {},
   }
-  const tokens = ['Work', 'Track', 'Video', 'Post', 'Setting', 'Message', 'Order', 'User'].map((n) => (models[n] = new Fake(), { provide: getModelToken(n), useValue: models[n] }))
+  const tokens = ['Work', 'Track', 'Video', 'Post', 'Setting', 'Message', 'Order', 'User', 'PortfolioProject', 'PortfolioGallery'].map((n) => (models[n] = new Fake(), { provide: getModelToken(n), useValue: models[n] }))
   await models.Setting.create({ key: 'site', email: 'old-contact@example.com' })
   tokens.push({ provide: getConnectionToken(), useValue: connection } as any)
   const mod = await Test.createTestingModule({
     imports: [JwtModule.register({ secret: 'x'.repeat(40) }), ThrottlerModule.forRoot([{ ttl: 60000, limit: 1000 }])],
-    controllers: [AuthController, HealthController, PublicController, VideoReactionsController, MessagesController, OrdersController, crud('works', 'Work')],
+    controllers: [AuthController, HealthController, PublicController, PortfolioController, VideoReactionsController, MessagesController, OrdersController, crud('works', 'Work')],
     providers: [AdminGuard, { provide: MailService, useValue: mailStub }, SettingsService, OrdersService, { provide: APP_GUARD, useClass: ThrottlerGuard }, ...tokens],
   }).compile()
   const app = mod.createNestApplication({ rawBody: true })
@@ -134,6 +135,20 @@ async function main() {
   const login = await call('POST', '/auth/login', { email: 'a@b.com', password: 'correct-password' })
   ok('right password returns a token', login.status === 201 && !!login.json.token)
   const auth = { Authorization: 'Bearer ' + login.json.token }
+
+  ok('portfolio admin collection is protected', (await call('GET', '/portfolio/admin')).status === 401)
+  const projectBody = { title: 'Community mural', category: 'murals', description: 'A published public artwork.', client: 'Community', location: 'Lagos', coverImage: '', images: [], status: 'published', featured: true, displayOrder: 1 }
+  ok('invalid portfolio categories are rejected', (await call('POST', '/portfolio/admin/projects', { ...projectBody, category: 'unknown' }, auth)).status === 400)
+  const project = await call('POST', '/portfolio/admin/projects', projectBody, auth)
+  const draftProject = await call('POST', '/portfolio/admin/projects', { ...projectBody, title: 'Private draft', status: 'draft' }, auth)
+  ok('admin can create portfolio projects', project.status === 201 && !!project.json?.id)
+  ok('public portfolio only shows published projects', (await call('GET', '/portfolio')).json?.projects?.length === 1 && (await call('GET', '/portfolio')).json?.projects?.[0]?.title === 'Community mural')
+  ok('admin portfolio includes drafts', (await call('GET', '/portfolio/admin', undefined, auth)).json?.projects?.length === 2 && !!draftProject.json?.id)
+  const updatedProject = await call('PUT', '/portfolio/admin/projects/' + project.json.id, { ...projectBody, title: 'Community mural, updated' }, auth)
+  ok('admin can update portfolio projects', updatedProject.status === 200 && updatedProject.json?.title === 'Community mural, updated')
+  const gallery = await call('POST', '/portfolio/admin/galleries', { title: 'Mural details', category: 'murals', description: '', projectId: project.json.id, coverImage: '', images: [], status: 'published', displayOrder: 0 }, auth)
+  ok('admin can create published galleries', gallery.status === 201 && (await call('GET', '/portfolio')).json?.galleries?.length === 1)
+  ok('admin can remove a project', (await call('DELETE', '/portfolio/admin/projects/' + project.json.id, undefined, auth)).status === 200)
 
   ok('content DTO rejects invalid price values', (await call('POST', '/works', { title: 'Bad price', price: -1 }, auth)).status === 400)
   const w = await call('POST', '/works', { title: 'Piece', collection: 'sale', price: 100000, printPrice: 20000, status: 'available', customLabel: 'studio edition' }, auth)

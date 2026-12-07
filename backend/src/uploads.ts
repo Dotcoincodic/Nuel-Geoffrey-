@@ -1,5 +1,5 @@
-import { BadGatewayException, BadRequestException, Controller, Post, ServiceUnavailableException, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common'
-import { FileInterceptor } from '@nestjs/platform-express'
+import { BadGatewayException, BadRequestException, Controller, Post, ServiceUnavailableException, UploadedFile, UploadedFiles, UseGuards, UseInterceptors } from '@nestjs/common'
+import { FileInterceptor, FilesInterceptor } from '@nestjs/platform-express'
 import { createHash, randomUUID } from 'crypto'
 import { promises as fs } from 'fs'
 import { diskStorage } from 'multer'
@@ -9,7 +9,7 @@ import { ApiBearerAuth, ApiBody, ApiConsumes, ApiOperation, ApiTags } from '@nes
 
 // Only these types are accepted. The extension comes from this list, never from the uploaded file name.
 const EXT: Record<string, string> = {
-  'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif',
+  'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif', 'image/avif': '.avif',
   'video/mp4': '.mp4', 'video/webm': '.webm', 'audio/mpeg': '.mp3',
 }
 const uploadDir = resolve(process.env.UPLOADS_DIR || 'uploads')
@@ -77,6 +77,15 @@ async function uploadToCloudinary(file: Express.Multer.File, config: { cloudName
 @Controller('uploads')
 @ApiTags('uploads')
 export class UploadsController {
+  private async validImageSignature(file: Express.Multer.File) {
+    const data = await fs.readFile(file.path)
+    if (file.mimetype === 'image/jpeg') return data.length >= 3 && data[0] === 0xff && data[1] === 0xd8 && data[2] === 0xff
+    if (file.mimetype === 'image/png') return data.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+    if (file.mimetype === 'image/webp') return data.subarray(0, 4).toString() === 'RIFF' && data.subarray(8, 12).toString() === 'WEBP'
+    if (file.mimetype === 'image/avif') return data.subarray(4, 12).toString().includes('ftyp') && data.subarray(8, 16).toString().includes('avif')
+    return false
+  }
+
   @UseGuards(AdminGuard)
   @ApiBearerAuth()
   @Post()
@@ -120,5 +129,37 @@ export class UploadsController {
     }
     const base = (process.env.PUBLIC_API_URL || '').replace(/\/$/, '')
     return { url: `${base}/uploads/${file.filename}` }
+  }
+
+  @UseGuards(AdminGuard)
+  @ApiBearerAuth()
+  @Post('images')
+  @ApiOperation({ summary: 'Upload up to 20 validated portfolio images (admin)' })
+  @ApiConsumes('multipart/form-data')
+  @UseInterceptors(
+    FilesInterceptor('files', 20, {
+      storage: diskStorage({ destination: uploadDir, filename: (_req, file, cb) => cb(null, randomUUID() + EXT[file.mimetype]) }),
+      limits: { fileSize: 15 * 1024 * 1024, files: 20 },
+      fileFilter: (_req, file, cb) => (['image/jpeg', 'image/png', 'image/webp', 'image/avif'].includes(file.mimetype) ? cb(null, true) : cb(new BadRequestException('Use a JPEG, PNG, WebP or AVIF image.'), false)),
+    }),
+  )
+  async uploadImages(@UploadedFiles() files: Express.Multer.File[]) {
+    if (!files?.length) throw new BadRequestException('Choose at least one image.')
+    for (const file of files) {
+      if (!(await this.validImageSignature(file))) {
+        await Promise.all(files.map((item) => fs.unlink(item.path).catch(() => {})))
+        throw new BadRequestException('An uploaded file does not match its image format.')
+      }
+    }
+    const results = []
+    for (let index = 0; index < files.length; index += 1) {
+      try {
+        results.push(await this.upload(files[index]))
+      } catch (error) {
+        for (const file of files.slice(index + 1)) await fs.unlink(file.path).catch(() => {})
+        throw error
+      }
+    }
+    return { files: results }
   }
 }

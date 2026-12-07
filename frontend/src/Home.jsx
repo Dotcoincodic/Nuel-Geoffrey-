@@ -648,35 +648,6 @@ function MusicPlayer({ tracks, settings }) {
   )
 }
 
-/* ---------- About + Footer ---------- */
-export function About() {
-  const { settings } = useStore()
-  return (
-    <section id="portfolio" className={`${wrap} grid items-center gap-6 pt-16 pb-14 md:grid-cols-2 md:gap-10 md:pt-16 md:pb-20`}>
-      <div className="relative isolate mx-auto w-full max-w-xl">
-        <div aria-hidden="true" className="absolute -left-5 top-[38%] z-0 h-48 w-24 rounded-full border border-white/30 shadow-[0_0_32px_rgba(255,255,255,0.18)]" />
-        <div aria-hidden="true" className="absolute -right-5 top-[28%] z-0 h-40 w-20 rounded-full border border-primary/40 shadow-[0_0_28px_rgba(224,161,0,0.25)]" />
-        <div aria-hidden="true" className="absolute inset-4 z-0 translate-x-3 translate-y-3 rotate-3 rounded-[2rem] border border-white/10 bg-neutral-900/80 shadow-xl" />
-        <div aria-hidden="true" className="absolute left-1/2 top-0 z-20 h-1 w-3/4 -translate-x-1/2 rounded-full bg-primary-soft shadow-[0_0_28px_rgba(224,161,0,0.85)]" />
-        <div className="client-card-tilt relative z-10 rounded-[2rem] border border-white/10 bg-neutral-950 p-3 shadow-2xl">
-        <motion.div initial={{ opacity: 0, x: -30 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }} transition={{ duration: 0.8, ease }}>
-          <div className="relative aspect-[4/5] overflow-hidden rounded-[1.5rem] bg-gradient-to-br from-neutral-800 via-neutral-900 to-black">
-            {settings.aboutImage ? <img src={normalizeMediaUrl(settings.aboutImage)} alt="The artist in the studio" loading="lazy" className="absolute inset-0 h-full w-full object-cover" /> : <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-br from-neutral-700 via-neutral-900 to-primary/20" />}
-            <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-black/15" />
-          </div>
-        </motion.div>
-        </div>
-      </div>
-      <div>
-        <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl md:text-4xl">About</h2>
-        <p className="mt-3 max-w-prose text-sm leading-6 text-left text-neutral-600 dark:text-neutral-300 sm:mt-5 sm:text-base sm:leading-8">{settings.bio}</p>
-        <EmailAddress className={`${btnGhost} mt-4 sm:mt-6`} />
-      </div>
-    </section>
-  )
-}
-
-
 /* ---------- Contact ---------- */
 export function Contact() {
   const { settings, sendMessage } = useStore()

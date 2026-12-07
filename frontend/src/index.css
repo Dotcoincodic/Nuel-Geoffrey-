@@ -27,6 +27,60 @@
   transition: transform 280ms cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 280ms ease;
 }
 
+.recognition-card {
+  transform-style: preserve-3d;
+  transition: transform 420ms cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 420ms ease, opacity 320ms ease;
+}
+
+@media (min-width: 1024px) {
+  .recognition-card[data-fan="left"] {
+    z-index: 10;
+    transform: translate(1.5rem, 1.25rem) rotate(-6deg);
+  }
+  .recognition-card[data-fan="center"] {
+    z-index: 20;
+    transform: translateY(-0.75rem);
+  }
+  .recognition-card[data-fan="right"] {
+    z-index: 10;
+    transform: translate(-1.5rem, 1.25rem) rotate(6deg);
+  }
+  .recognition-card[data-active="true"] {
+    z-index: 40;
+    transform: translateY(-1.75rem) scale(1.05);
+    box-shadow: 0 28px 70px rgb(0 0 0 / 0.24);
+  }
+}
+
+@media (max-width: 1023px) {
+  .recognition-card[data-active="true"] {
+    z-index: 20;
+    transform: translateY(-0.5rem) scale(1.01);
+    box-shadow: 0 20px 48px rgb(0 0 0 / 0.18);
+  }
+}
+
+.recognition-card[data-any-active="true"][data-active="false"] {
+  opacity: 0.72;
+}
+
+.portfolio-subnav-track {
+  animation: portfolio-subnav-scroll 28s linear infinite;
+}
+
+.portfolio-subnav-links {
+  min-width: 50vw;
+}
+
+.portfolio-subnav:hover .portfolio-subnav-track,
+.portfolio-subnav:focus-within .portfolio-subnav-track {
+  animation-play-state: paused;
+}
+
+@keyframes portfolio-subnav-scroll {
+  to { transform: translateX(-33.333333%); }
+}
+
 @media (hover: hover) and (pointer: fine) {
   .client-card-tilt:hover {
     transform: perspective(1000px) rotateX(2deg) rotateY(-2deg) translateY(-3px);
@@ -54,4 +108,8 @@
   html { scroll-behavior: auto; scroll-padding-top: 0; }
   .animate-marquee, .admin-plus-shake { animation: none; }
   .client-card-tilt, .client-card-tilt:hover { transform: none; transition: none; }
+  .recognition-card, .recognition-card[data-active="true"] { transform: none; transition: none; }
+  .portfolio-subnav-track { animation: none; width: 100%; }
+  .portfolio-subnav-links[data-primary] { width: 100%; max-width: 100%; min-width: 0; flex-wrap: wrap; }
+  .portfolio-subnav-links[aria-hidden="true"] { display: none; }
 }

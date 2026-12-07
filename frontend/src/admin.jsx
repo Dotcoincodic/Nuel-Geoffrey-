@@ -28,6 +28,7 @@ import { useStore, money } from "./store";
 import { downloadMessageAttachment, uploadFile } from "./api";
 import { CONTACT_EMAIL } from "./email";
 import { ThemeToggle } from "./theme";
+import { PortfolioAdmin } from "./portfolio-admin";
 import { normalizeMediaUrl, normalizeWebUrl } from "./media";
 import logo from "./image/logo.PNG";
 
@@ -923,20 +924,37 @@ function SettingsAdmin() {
       heroImages: (current.heroImages || []).filter((_, i) => i !== index),
     }));
   };
+  const profileImages = s.profileImages || [];
+  const setProfileImage = (index, url) => {
+    setSaved(false);
+    setS((current) => ({ ...current, profileImages: (current.profileImages || []).map((image, i) => i === index ? url : image) }));
+  };
+  const addProfileImage = () => {
+    if (profileImages.length >= 12) return;
+    setSaved(false);
+    setS((current) => ({ ...current, profileImages: [...(current.profileImages || []), ""] }));
+  };
+  const removeProfileImage = (index) => {
+    setSaved(false);
+    setS((current) => ({ ...current, profileImages: (current.profileImages || []).filter((_, i) => i !== index) }));
+  };
   return (
     <form
       onSubmit={async (e) => {
         e.preventDefault();
         const urlFields = ["instagram", "facebook", "whatsapp", "twitter", "spotify", "appleMusic", "youtube"];
         const invalidSocialUrl = urlFields.some((key) => String(s[key] || "").trim() && !normalizeWebUrl(s[key]));
-        const mediaUrls = [s.aboutImage, ...(s.heroImages || [])];
+        const mediaUrls = [s.aboutImage, ...(s.heroImages || []), ...(s.profileImages || [])];
         if (invalidSocialUrl || mediaUrls.some((value) => String(value || "").trim() && !normalizeMediaUrl(value))) {
-          setUrlError("Enter a valid http or https link for each social or media URL.");
+          setUrlError("Enter valid social links or supported image URLs.");
           return;
         }
+        const { professionalTitlesText, ...settingsToSave } = s;
         if (
           await saveSettings({
-            ...s,
+            ...settingsToSave,
+            professionalTitles: String(professionalTitlesText ?? (s.professionalTitles || []).join("\n"))
+              .split("\n").map((title) => title.trim()).filter(Boolean).slice(0, 12),
             instagram: normalizeWebUrl(s.instagram),
             facebook: normalizeWebUrl(s.facebook),
             whatsapp: normalizeWebUrl(s.whatsapp),
@@ -946,6 +964,7 @@ function SettingsAdmin() {
             appleMusic: normalizeWebUrl(s.appleMusic),
             youtube: normalizeWebUrl(s.youtube),
             aboutImage: normalizeMediaUrl(s.aboutImage),
+            profileImages: (s.profileImages || []).map((url) => normalizeMediaUrl(url)).filter(Boolean).slice(0, 12),
             heroImages: (s.heroImages || [])
               .map((u) => normalizeMediaUrl(u))
               .filter(Boolean)
@@ -966,6 +985,11 @@ function SettingsAdmin() {
           onChange={set("location")}
         />
       </Field>
+      <div className="sm:col-span-2">
+        <Field label="Professional titles (one per line)">
+          <textarea rows="3" className={input} value={s.professionalTitlesText ?? (s.professionalTitles || []).join("\n")} onChange={set("professionalTitlesText")} placeholder="Nigerian Visual Artist\nArt Director\nSinger-Songwriter\nCreative Entrepreneur" />
+        </Field>
+      </div>
       <div className="sm:col-span-2">
         <Field label="Hero headline (separate the three lines with | )">
           <input
@@ -1000,6 +1024,16 @@ function SettingsAdmin() {
             value={s.bio}
             onChange={set("bio")}
           />
+        </Field>
+      </div>
+      <div className="sm:col-span-2">
+        <Field label="Artistic philosophy">
+          <textarea rows="3" className={input} value={s.artisticPhilosophy || ""} onChange={set("artisticPhilosophy")} />
+        </Field>
+      </div>
+      <div className="sm:col-span-2">
+        <Field label="Creative vision">
+          <textarea rows="3" className={input} value={s.creativeVision || ""} onChange={set("creativeVision")} />
         </Field>
       </div>
       <div className="space-y-3 sm:col-span-2">
@@ -1074,10 +1108,22 @@ function SettingsAdmin() {
         </div>
       </div>
       <ImageField
-        label="About image"
+        label="Artist portrait"
         value={s.aboutImage}
         onChange={set("aboutImage")}
       />
+      <div className="space-y-3 sm:col-span-2">
+        <div className="flex items-center justify-between gap-3"><div><h3 className="text-sm font-semibold">Additional profile photographs</h3><p className="mt-1 text-xs text-neutral-500">Upload more portrait and studio photographs (up to 12).</p></div><button type="button" disabled={profileImages.length >= 12} onClick={addProfileImage} className={btn2}>Add photograph</button></div>
+        {profileImages.map((url, index) => <div key={index} className="flex items-end gap-3"><div className="min-w-0 flex-1"><ImageField label={`Profile photograph ${index + 1}`} value={url} onChange={(value) => setProfileImage(index, value)} /></div><button type="button" onClick={() => removeProfileImage(index)} aria-label={`Remove profile photograph ${index + 1}`} className="mb-1 text-sm text-red-600">Remove</button></div>)}
+      </div>
+      <div className="space-y-3 border-t border-black/10 pt-4 dark:border-white/10 sm:col-span-2">
+        <div><h3 className="text-sm font-semibold">Canvas of Courage & contact</h3><p className="mt-1 text-xs text-neutral-500">Edit the featured documentary project and commission enquiry copy.</p></div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="sm:col-span-2"><Field label="Canvas of Courage description"><textarea rows="3" className={input} value={s.canvasOfCourageDescription || ""} onChange={set("canvasOfCourageDescription")} /></Field></div>
+          <Field label="Contact headline"><input className={input} value={s.contactHeadline || ""} onChange={set("contactHeadline")} /></Field>
+          <Field label="Contact supporting text"><input className={input} value={s.contactSupport || ""} onChange={set("contactSupport")} /></Field>
+        </div>
+      </div>
       <Field label="Instagram link">
         <input
           className={input}
@@ -1151,6 +1197,7 @@ function VideosAdmin() {
             poster: "",
             description: "",
             story: "",
+            portfolioCategory: "",
           })
         }
       >
@@ -1232,6 +1279,7 @@ function VideosAdmin() {
               />
             </Field>
           </div>
+          <label className="block text-xs text-neutral-500 sm:col-span-2">Portfolio feature<select className={`${input} mt-1`} value={edit.portfolioCategory || ""} onChange={set("portfolioCategory")}><option value="">Show only in Videos</option><option value="canvas-of-courage">Canvas of Courage</option></select></label>
           <div className="flex gap-2 sm:col-span-2">
             <button className={btn}>Save video</button>
             <button
@@ -1571,6 +1619,13 @@ const tabs = [
     description: "Add, edit, and organize artwork.",
     Icon: FiImage,
     Component: Artworks,
+  },
+  {
+    id: "portfolio",
+    label: "Portfolio",
+    description: "Manage project galleries, recognition, and published portfolio content.",
+    Icon: FiImage,
+    Component: PortfolioAdmin,
   },
   {
     id: "orders",
