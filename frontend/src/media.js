@@ -12,6 +12,19 @@ export function normalizeWebUrl(value) {
   }
 }
 
+export function normalizeNavigationLink(value) {
+  const raw = String(value || '').trim()
+  if (!raw) return ''
+  if (raw.startsWith('#')) {
+    return /^#(?:\/[A-Za-z0-9/_-]+|[A-Za-z0-9_-]+)$/i.test(raw) ? raw : ''
+  }
+  if (raw.startsWith('/') && !raw.startsWith('//')) {
+    const path = raw.split(/[?#]/, 1)[0].replace(/\/$/, '') || '/'
+    return path === '/' ? '#top' : /^\/(?:portfolio|videos|blog|privacy|terms)(?:\/|$)/i.test(path) ? `#${path}` : `#${path.slice(1)}`
+  }
+  return normalizeWebUrl(raw)
+}
+
 export function normalizeMediaUrl(value) {
   const raw = String(value || '').trim()
   if (/^(?:\/|\.\/|\.\.\/)(?!\/)/.test(raw)) return raw

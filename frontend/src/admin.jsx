@@ -1,6 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   FiArrowRight,
+  FiAlertCircle,
+  FiCheck,
+  FiDollarSign,
   FiEye,
   FiEyeOff,
   FiArchive,
@@ -29,7 +32,7 @@ import { downloadMessageAttachment, uploadFile } from "./api";
 import { CONTACT_EMAIL } from "./email";
 import { ThemeToggle } from "./theme";
 import { PortfolioAdmin } from "./portfolio-admin";
-import { normalizeMediaUrl, normalizeWebUrl } from "./media";
+import { normalizeMediaUrl, normalizeNavigationLink, normalizeWebUrl } from "./media";
 import logo from "./image/logo.PNG";
 
 const input =
@@ -49,6 +52,20 @@ const Field = ({ label, children }) => (
     </div>
   </label>
 );
+
+function AdminListToolbar({ search, onSearch, placeholder, count, filters }) {
+  return (
+    <div className={`${card} flex flex-wrap items-center gap-3 !p-3`}>
+      <label className="relative min-w-48 flex-1 sm:max-w-md">
+        <FiSearch aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
+        <span className="sr-only">Search items</span>
+        <input type="search" value={search} onChange={(event) => onSearch(event.target.value)} placeholder={placeholder} className={`${input} !pl-9`} />
+      </label>
+      {filters}
+      <span className="ml-auto text-xs text-neutral-500">{count} {count === 1 ? "item" : "items"}</span>
+    </div>
+  );
+}
 
 function PasswordInput({ className = "", ...props }) {
   const [show, setShow] = useState(false);
@@ -441,52 +458,88 @@ function PasswordAdmin() {
 }
 
 /* ---------- Overview ---------- */
-function Overview() {
+function Overview({ onNavigate }) {
   const { orders, works, messages } = useStore();
-  const revenue = orders.filter((o) => o.paid).reduce((n, o) => n + o.total, 0);
-  const stats = [
-    ["Revenue", money(revenue)],
-    ["Orders", orders.length],
-    [
-      "Available works",
-      works.filter((w) => w.collection === "sale" && w.status === "available")
-        .length,
-    ],
-    ["Total messages", messages.length],
-    ["Unread messages", messages.filter((m) => (m.status || (m.read ? "read" : "unread")) === "unread").length],
-    ["Read messages", messages.filter((m) => m.status === "read").length],
-    ["Replied messages", messages.filter((m) => m.status === "replied").length],
-  ];
+  const now = Date.now();
+  const day = 24 * 60 * 60 * 1000;
+  const thirtyDaysAgo = now - 30 * day;
+  const sixtyDaysAgo = now - 60 * day;
+  const orderTimestamp = (order) => new Date(order.paidAt || order.createdAt || 0).getTime();
+  const paidOrders = orders.filter((order) => order.paid);
+  const currentPaidOrders = paidOrders.filter((order) => orderTimestamp(order) >= thirtyDaysAgo && orderTimestamp(order) <= now);
+  const previousPaidOrders = paidOrders.filter((order) => orderTimestamp(order) >= sixtyDaysAgo && orderTimestamp(order) < thirtyDaysAgo);
+  const currentRevenue = currentPaidOrders.reduce((total, order) => total + Number(order.total || 0), 0);
+  const previousRevenue = previousPaidOrders.reduce((total, order) => total + Number(order.total || 0), 0);
+  const unreadMessages = messages.filter((message) => (message.status || (message.read ? "read" : "unread")) === "unread").length;
+  const availableWorks = works.filter((work) => work.collection === "sale" && work.status === "available").length;
+  const percentChange = (current, previous) => previous ? `${current >= previous ? "+" : ""}${Math.round(((current - previous) / previous) * 100)}% vs previous 30 days` : current ? "New activity this period" : "No activity this period";
+  const revenueBuckets = Array(6).fill(0);
+  currentPaidOrders.forEach((order) => {
+    const bucket = Math.min(5, Math.floor((orderTimestamp(order) - thirtyDaysAgo) / (5 * day)));
+    if (bucket >= 0) revenueBuckets[bucket] += Number(order.total || 0);
+  });
+  const maxBucket = Math.max(...revenueBuckets, 1);
+  const ordered = [...orders].sort((a, b) => orderTimestamp(b) - orderTimestamp(a));
+  const recentMessages = [...messages].sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)).slice(0, 5);
+  const messageStatus = (message) => message.status || (message.read ? "read" : "unread");
+  const statusCounts = ["pending", "paid", "shipped", "delivered", "cancelled"].map((status) => ({ status, count: orders.filter((order) => order.status === status).length }));
+  const quickActions = [["artworks", "Manage artworks"], ["portfolio", "Portfolio projects"], ["music", "Manage music"], ["inbox", "Open inbox"]];
+
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        {stats.map(([l, v]) => (
-          <div key={l} className={card}>
-            <p className="text-xs text-neutral-500">{l}</p>
-            <p className="mt-1 text-2xl font-semibold">{v}</p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div><h2 className="text-lg font-semibold">Studio at a glance</h2><p className="mt-1 text-sm text-neutral-500">Recent sales, enquiries, and work availability.</p></div>
+        <p className="text-xs text-neutral-500">Last 30 days · compared with the previous 30</p>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {[
+          { label: "Paid revenue", value: money(currentRevenue), note: percentChange(currentRevenue, previousRevenue), Icon: FiDollarSign },
+          { label: "Paid orders", value: currentPaidOrders.length, note: percentChange(currentPaidOrders.length, previousPaidOrders.length), Icon: FiShoppingBag },
+          { label: "Unread messages", value: unreadMessages, note: `${messages.length} messages in inbox`, Icon: FiInbox },
+          { label: "Available artworks", value: availableWorks, note: `${works.length} works in catalogue`, Icon: FiImage },
+        ].map((item) => (
+          <div key={item.label} className={`${card} relative overflow-hidden`}>
+            <item.Icon aria-hidden="true" className="absolute right-4 top-4 h-5 w-5 text-primary/60" />
+            <p className="text-xs font-medium text-neutral-500">{item.label}</p>
+            <p className="mt-2 text-2xl font-semibold tracking-tight">{item.value}</p>
+            <p className="mt-1 text-[11px] text-neutral-500">{item.note}</p>
           </div>
         ))}
       </div>
-      <div className={card}>
-        <h3 className="font-medium">Recent orders</h3>
-        {orders.length === 0 ? (
-          <p className="mt-2 text-sm text-neutral-500">
-            No orders yet. They'll show up here after checkout.
-          </p>
-        ) : (
-          <ul className="mt-3 divide-y divide-black/10 text-sm dark:divide-white/10">
-            {orders.slice(0, 5).map((o) => (
-              <li key={o.id} className="flex justify-between py-2">
-                <span>
-                  {o.ref}, {o.customer.name}
-                </span>
-                <span>
-                  {money(o.total)}, {o.status}
-                </span>
-              </li>
+
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.4fr)_minmax(18rem,.8fr)]">
+        <section className={card} aria-labelledby="overview-revenue-heading">
+          <div className="flex items-start justify-between gap-3"><div><h3 id="overview-revenue-heading" className="font-semibold">Revenue trend</h3><p className="mt-1 text-xs text-neutral-500">Paid orders grouped into five-day periods</p></div><span className="text-sm font-semibold">{money(currentRevenue)}</span></div>
+          <div className="mt-6 flex h-40 items-end gap-2 sm:gap-3" role="img" aria-label="Paid revenue over the last 30 days, grouped into six five-day periods">
+            {revenueBuckets.map((amount, index) => (
+              <div key={index} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2" title={`${money(amount)} revenue`}>
+                <div className="flex w-full flex-1 items-end rounded-t-md bg-neutral-100 px-1 dark:bg-white/[0.04]"><div className="w-full rounded-t-md bg-primary transition-[height] duration-500" style={{ height: `${amount ? Math.max(8, amount / maxBucket * 100) : 3}%` }} /></div>
+                <span className="text-[10px] text-neutral-500">{30 - index * 5}–{25 - index * 5}d</span>
+              </div>
             ))}
-          </ul>
-        )}
+          </div>
+          <div className="mt-5 flex flex-wrap gap-2 border-t border-black/10 pt-4 dark:border-white/10">
+            {statusCounts.map(({ status, count }) => <span key={status} className="rounded-full bg-neutral-100 px-3 py-1.5 text-xs capitalize text-neutral-600 dark:bg-white/[0.06] dark:text-neutral-300">{status} <strong className="ml-1 text-neutral-900 dark:text-white">{count}</strong></span>)}
+          </div>
+        </section>
+        <section className={card} aria-labelledby="overview-quick-actions">
+          <h3 id="overview-quick-actions" className="font-semibold">Quick access</h3>
+          <p className="mt-1 text-xs text-neutral-500">Jump to the areas you use most.</p>
+          <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-1">
+            {quickActions.map(([id, label]) => <button key={id} type="button" onClick={() => onNavigate?.(id)} className="flex min-h-11 items-center justify-between rounded-xl border border-black/10 px-3 text-left text-sm transition hover:border-primary hover:bg-primary/5 dark:border-white/10 dark:hover:bg-primary/10">{label}<FiArrowRight aria-hidden="true" className="text-neutral-400" /></button>)}
+          </div>
+        </section>
+      </div>
+
+      <div className="grid gap-4 xl:grid-cols-2">
+        <section className={card}>
+          <div className="flex items-center justify-between gap-3"><div><h3 className="font-semibold">Recent orders</h3><p className="mt-1 text-xs text-neutral-500">Most recent first</p></div><button type="button" onClick={() => onNavigate?.("orders")} className="text-xs font-medium text-primary hover:underline">View all</button></div>
+          {ordered.length === 0 ? <p className="mt-4 text-sm text-neutral-500">No orders yet. They'll appear here after checkout.</p> : <ul className="mt-3 divide-y divide-black/10 dark:divide-white/10">{ordered.slice(0, 5).map((order) => <li key={order.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm"><span className="min-w-0"><span className="block truncate font-medium">{order.ref} · {order.customer?.name || "Customer"}</span><span className="text-xs text-neutral-500">{new Date(order.createdAt).toLocaleDateString()}</span></span><span className="flex items-center gap-2"><span className="font-medium">{money(order.total)}</span><span className="rounded-full bg-neutral-100 px-2 py-1 text-[10px] capitalize dark:bg-white/[0.06]">{order.status}</span></span></li>)}</ul>}
+        </section>
+        <section className={card}>
+          <div className="flex items-center justify-between gap-3"><div><h3 className="font-semibold">Latest messages</h3><p className="mt-1 text-xs text-neutral-500">Website enquiries and comments</p></div><button type="button" onClick={() => onNavigate?.("inbox")} className="text-xs font-medium text-primary hover:underline">Open inbox</button></div>
+          {recentMessages.length === 0 ? <p className="mt-4 text-sm text-neutral-500">No messages yet.</p> : <ul className="mt-3 divide-y divide-black/10 dark:divide-white/10">{recentMessages.map((message) => <li key={message.id} className="flex items-start justify-between gap-3 py-3 text-sm"><span className="min-w-0"><span className="block truncate font-medium">{message.fullName || message.name || "Unknown sender"}</span><span className="mt-0.5 block truncate text-xs text-neutral-500">{message.subject || message.message || "New message"}</span><span className="mt-1 block text-[10px] text-neutral-500">{message.createdAt ? new Date(message.createdAt).toLocaleDateString() : "Date unavailable"}</span></span><span className={`shrink-0 rounded-full px-2 py-1 text-[10px] capitalize ${messageStatus(message) === "unread" ? "bg-primary/15 text-primary-ink dark:text-primary" : "bg-neutral-100 text-neutral-500 dark:bg-white/[0.06]"}`}>{messageStatus(message)}</span></li>)}</ul>}
+        </section>
       </div>
     </div>
   );
@@ -509,21 +562,30 @@ function Artworks() {
   const { works, saveWork, removeWork } = useStore();
   const [edit, setEdit] = useState(null);
   const [filter, setFilter] = useState("sale");
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [sortBy, setSortBy] = useState("year-desc");
+  const [saving, setSaving] = useState(false);
   const set = (k) => (e) =>
     setEdit({ ...edit, [k]: e.target ? e.target.value : e });
   const save = async (e) => {
     e.preventDefault();
-    if (
-      await saveWork({
+    setSaving(true);
+    try {
+      if (await saveWork({
         ...edit,
         image: normalizeMediaUrl(edit.image),
         price: Number(edit.price),
         printPrice: Number(edit.printPrice),
         year: Number(edit.year),
-      })
-    )
-      setEdit(null);
+      })) setEdit(null);
+    } finally { setSaving(false); }
   };
+  const filteredWorks = works
+    .filter((work) => work.collection === filter)
+    .filter((work) => statusFilter === "all" || work.status === statusFilter)
+    .filter((work) => `${work.title || ""} ${work.medium || ""} ${work.year || ""} ${work.status || ""}`.toLowerCase().includes(search.trim().toLowerCase()))
+    .sort((a, b) => sortBy === "title-asc" ? String(a.title).localeCompare(String(b.title)) : sortBy === "price-desc" ? Number(b.price || 0) - Number(a.price || 0) : Number(b.year || 0) - Number(a.year || 0));
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -548,6 +610,12 @@ function Artworks() {
           Add artwork
         </button>
       </div>
+      <AdminListToolbar search={search} onSearch={setSearch} placeholder="Search title, medium, or year…" count={filteredWorks.length} filters={<>
+        <label className="sr-only" htmlFor="artwork-status-filter">Filter artworks by status</label>
+        <select id="artwork-status-filter" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className={`${input} w-auto min-w-36`}><option value="all">All statuses</option><option value="available">Available</option><option value="reserved">Reserved</option><option value="sold">Sold</option></select>
+        <label className="sr-only" htmlFor="artwork-sort">Sort artworks</label>
+        <select id="artwork-sort" value={sortBy} onChange={(event) => setSortBy(event.target.value)} className={`${input} w-auto min-w-36`}><option value="year-desc">Newest year</option><option value="title-asc">Title A–Z</option><option value="price-desc">Price high to low</option></select>
+      </>} />
       {edit && (
         <form onSubmit={save} className={`${card} grid gap-3 sm:grid-cols-2`}>
           <Field label="Title">
@@ -628,7 +696,7 @@ function Artworks() {
             />
           </div>
           <div className="flex gap-2 sm:col-span-2">
-            <button className={btn}>Save artwork</button>
+            <button disabled={saving} className={`${btn} disabled:cursor-wait disabled:opacity-60`}>{saving ? "Saving artwork…" : "Save artwork"}</button>
             <button
               type="button"
               className={btn2}
@@ -640,9 +708,7 @@ function Artworks() {
         </form>
       )}
       <ul className="space-y-2">
-        {works
-          .filter((w) => w.collection === filter)
-          .map((w) => (
+        {filteredWorks.map((w) => (
             <li key={w.id} className={`${card} flex items-center gap-3 !p-3`}>
               {w.image ? (
                 <img
@@ -681,6 +747,7 @@ function Artworks() {
             </li>
           ))}
       </ul>
+      {!filteredWorks.length && <p className={`${card} text-sm text-neutral-500`}>{works.some((work) => work.collection === filter) ? "No artworks match these filters." : "No artworks in this collection yet."}</p>}
     </div>
   );
 }
@@ -688,61 +755,80 @@ function Artworks() {
 /* ---------- Orders ---------- */
 function Orders() {
   const { orders, updateOrder } = useStore();
-  if (!orders.length)
-    return (
-      <p className="text-sm text-neutral-500">
-        No orders yet. They'll show up here after checkout.
-      </p>
-    );
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [dateFilter, setDateFilter] = useState("all");
+  const [savingOrderId, setSavingOrderId] = useState("");
+  const statuses = ["pending", "paid", "shipped", "delivered", "cancelled"];
+  const nextStatuses = { pending: ["paid", "cancelled"], paid: ["shipped", "delivered", "cancelled"], shipped: ["delivered", "cancelled"], delivered: [], cancelled: [] };
+  const now = Date.now();
+  const filteredOrders = [...orders]
+    .filter((order) => statusFilter === "all" || order.status === statusFilter)
+    .filter((order) => {
+      if (dateFilter === "all") return true;
+      const days = Number(dateFilter);
+      return new Date(order.createdAt || 0).getTime() >= now - days * 24 * 60 * 60 * 1000;
+    })
+    .filter((order) => `${order.ref || ""} ${order.customer?.name || ""} ${order.customer?.email || ""} ${order.customer?.phone || ""} ${(order.items || []).map((item) => item.title).join(" ")}`.toLowerCase().includes(search.trim().toLowerCase()))
+    .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+  const exportCsv = () => {
+    const cell = (value) => {
+      const raw = String(value ?? "");
+      const safe = /^[\s]*[=+\-@]/.test(raw) ? `'${raw}` : raw;
+      return `"${safe.replace(/"/g, '""')}"`;
+    };
+    const rows = [["Reference", "Date", "Status", "Paid", "Customer", "Email", "Phone", "Address", "Items", "Total"]];
+    filteredOrders.forEach((order) => rows.push([
+      order.ref,
+      order.createdAt ? new Date(order.createdAt).toISOString() : "",
+      order.status,
+      order.paid ? "Yes" : "No",
+      order.customer?.name,
+      order.customer?.email,
+      order.customer?.phone,
+      order.customer?.address,
+      (order.items || []).map((item) => `${item.title} (${item.option}) x${item.qty}`).join("; "),
+      order.total,
+    ]));
+    const blob = new Blob([`\uFEFF${rows.map((row) => row.map(cell).join(",")).join("\r\n")}`], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `nuel-geoffrey-orders-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.style.display = "none";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  const changeStatus = async (order, status) => {
+    setSavingOrderId(order.id);
+    try { await updateOrder(order.id, { status }); } finally { setSavingOrderId(""); }
+  };
   return (
-    <ul className="space-y-3">
-      {orders.map((o) => (
-        <li key={o.id} className={`${card} text-sm`}>
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <p className="font-medium">{o.ref}</p>
-              <p className="text-neutral-500">
-                {new Date(o.createdAt).toLocaleString("en-NG")}
-              </p>
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3"><p className="text-sm text-neutral-500">{orders.length} total orders</p><button type="button" onClick={exportCsv} disabled={!filteredOrders.length} className={`${btn2} inline-flex items-center gap-2 disabled:cursor-not-allowed disabled:opacity-50`}><FiDownload aria-hidden="true" />Export filtered CSV</button></div>
+      <AdminListToolbar search={search} onSearch={setSearch} placeholder="Search reference, customer, or item…" count={filteredOrders.length} filters={<>
+        <label className="sr-only" htmlFor="order-status-filter">Filter orders by status</label>
+        <select id="order-status-filter" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className={`${input} w-auto min-w-32`}><option value="all">All statuses</option>{statuses.map((status) => <option key={status} value={status}>{status[0].toUpperCase() + status.slice(1)}</option>)}</select>
+        <label className="sr-only" htmlFor="order-date-filter">Filter orders by date</label>
+        <select id="order-date-filter" value={dateFilter} onChange={(event) => setDateFilter(event.target.value)} className={`${input} w-auto min-w-36`}><option value="all">Any date</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select>
+      </>} />
+      {!filteredOrders.length ? <p className={`${card} text-sm text-neutral-500`}>{orders.length ? "No orders match these filters." : "No orders yet. They'll appear here after checkout."}</p> : <ul className="space-y-3">
+        {filteredOrders.map((order) => (
+          <li key={order.id} className={`${card} text-sm`}>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0"><p className="font-semibold">{order.ref}</p><p className="mt-1 text-xs text-neutral-500">{new Date(order.createdAt).toLocaleString("en-NG")}</p></div>
+              <div className="flex items-center gap-2"><span className={`rounded-full px-2.5 py-1 text-xs font-medium capitalize ${order.status === "cancelled" ? "bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-300" : order.status === "delivered" ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300" : "bg-primary/15 text-primary-ink dark:text-primary"}`}>{order.status}</span><label className="sr-only" htmlFor={`order-status-${order.id}`}>Change status for {order.ref}</label><select id={`order-status-${order.id}`} disabled={savingOrderId === order.id} value={order.status} onChange={(event) => changeStatus(order, event.target.value)} className="rounded-lg border border-black/15 bg-transparent px-2 py-1.5 text-xs capitalize disabled:opacity-50 dark:border-white/20">{[order.status, ...(nextStatuses[order.status] || [])].filter((status, index, list) => list.indexOf(status) === index).map((status) => <option key={status} value={status} className="text-black">{status}</option>)}</select></div>
             </div>
-            <select
-              aria-label="Order status"
-              value={o.status}
-              onChange={(e) => updateOrder(o.id, { status: e.target.value })}
-              className="rounded-lg border border-black/15 bg-transparent px-2 py-1 dark:border-white/20"
-            >
-              {["pending", "paid", "shipped", "delivered", "cancelled"].map(
-                (s) => (
-                  <option key={s} className="text-black">
-                    {s}
-                  </option>
-                ),
-              )}
-            </select>
-          </div>
-          <p className="mt-2">
-            {o.customer.name}, {o.customer.phone},{" "}
-            <span className="underline">
-              {o.customer.email}
-            </span>
-          </p>
-          <p className="text-neutral-500">
-            {o.customer.address}
-            {o.customer.note ? `. Note: ${o.customer.note}` : ""}
-          </p>
-          <ul className="mt-2 text-neutral-600 dark:text-neutral-300">
-            {o.items.map((i, n) => (
-              <li key={n}>
-                {i.title}, {i.option} x{i.qty}, {money(i.price * i.qty)}
-              </li>
-            ))}
-          </ul>
-          <p className="mt-2 font-medium">
-            Total {money(o.total)} ({o.paid ? "paid" : "awaiting payment"})
-          </p>
-        </li>
-      ))}
-    </ul>
+            <div className="mt-4 grid gap-4 border-t border-black/10 pt-4 dark:border-white/10 sm:grid-cols-2">
+              <div><p className="text-xs font-semibold text-neutral-500">CUSTOMER</p><p className="mt-1 font-medium">{order.customer?.name || "Customer"}</p><p className="text-neutral-500">{order.customer?.email} · {order.customer?.phone}</p><p className="mt-1 text-xs leading-5 text-neutral-500">{order.customer?.address}{order.customer?.note ? `. Note: ${order.customer.note}` : ""}</p></div>
+              <div><p className="text-xs font-semibold text-neutral-500">ORDER SUMMARY</p><ul className="mt-1 space-y-1 text-neutral-600 dark:text-neutral-300">{(order.items || []).map((item, index) => <li key={`${item.workId}-${index}`} className="flex justify-between gap-3"><span>{item.title} · {item.option} × {item.qty}</span><span className="shrink-0">{money(item.price * item.qty)}</span></li>)}</ul><p className="mt-2 border-t border-black/10 pt-2 font-semibold dark:border-white/10">Total {money(order.total)} <span className="font-normal text-neutral-500">· {order.paid ? "Paid" : "Awaiting payment"}</span></p></div>
+            </div>
+          </li>
+        ))}
+      </ul>}
+    </div>
   );
 }
 
@@ -750,14 +836,22 @@ function Orders() {
 function MusicAdmin() {
   const { tracks, saveTrack, removeTrack } = useStore();
   const [edit, setEdit] = useState(null);
+  const [search, setSearch] = useState("");
+  const [visibilityFilter, setVisibilityFilter] = useState("all");
+  const [sortBy, setSortBy] = useState("newest");
+  const [saving, setSaving] = useState(false);
   const set = (k) => (e) =>
     setEdit({ ...edit, [k]: e.target ? e.target.value : e });
+  const filteredTracks = [...tracks]
+    .filter((track) => visibilityFilter === "all" || (visibilityFilter === "published" ? track.published !== false : track.published === false))
+    .filter((track) => `${track.title || ""} ${track.artist || ""} ${track.meta || ""} ${track.description || ""}`.toLowerCase().includes(search.trim().toLowerCase()))
+    .sort((a, b) => sortBy === "title" ? String(a.title).localeCompare(String(b.title)) : sortBy === "artist" ? String(a.artist || "").localeCompare(String(b.artist || "")) : new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
   return (
     <div className="space-y-4">
       <button
         className={`${btn} inline-flex items-center gap-2`}
         onClick={() =>
-          setEdit({ title: "", artist: "", meta: "", length: "", src: "", cover: "", description: "" })
+          setEdit({ title: "", artist: "", meta: "", length: "", src: "", cover: "", description: "", spotify: "", appleMusic: "", youtubeMusic: "", youtube: "", audiomack: "", soundcloud: "", deezer: "", published: true })
         }
       >
         <span aria-hidden="true" className="admin-plus-shake">
@@ -769,7 +863,11 @@ function MusicAdmin() {
         <form
           onSubmit={async (e) => {
             e.preventDefault();
-            if (await saveTrack({ ...edit, src: normalizeMediaUrl(edit.src), cover: normalizeMediaUrl(edit.cover) })) setEdit(null);
+            setSaving(true);
+            const streamingFields = ["spotify", "appleMusic", "youtubeMusic", "youtube", "audiomack", "soundcloud", "deezer"];
+            const track = { ...edit, src: normalizeMediaUrl(edit.src), cover: normalizeMediaUrl(edit.cover) };
+            streamingFields.forEach((key) => { track[key] = normalizeWebUrl(edit[key]); });
+            try { if (await saveTrack(track)) setEdit(null); } finally { setSaving(false); }
           }}
           className={`${card} grid gap-3 sm:grid-cols-2`}
         >
@@ -834,8 +932,25 @@ function MusicAdmin() {
               onChange={set("cover")}
             />
           </div>
+          <div className="space-y-3 border-t border-black/10 pt-4 dark:border-white/10 sm:col-span-2">
+            <div>
+              <h3 className="text-sm font-semibold">Track streaming links</h3>
+              <p className="mt-1 text-xs text-neutral-500">Only links entered here or in Site Settings will appear on the music page.</p>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {[['spotify', 'Spotify'], ['appleMusic', 'Apple Music'], ['youtubeMusic', 'YouTube Music'], ['youtube', 'YouTube'], ['audiomack', 'Audiomack'], ['soundcloud', 'SoundCloud'], ['deezer', 'Deezer']].map(([key, label]) => (
+                <Field key={key} label={`${label} URL`}>
+                  <input type="url" className={input} value={edit[key] || ""} onChange={set(key)} placeholder={`https://${key === 'spotify' ? 'open.spotify.com' : key === 'appleMusic' ? 'music.apple.com' : key === 'youtubeMusic' ? 'music.youtube.com' : key === 'youtube' ? 'youtube.com' : `${key}.com`}/...`} />
+                </Field>
+              ))}
+            </div>
+          </div>
+          <label className="flex items-center gap-2 text-sm sm:col-span-2">
+            <input type="checkbox" checked={edit.published !== false} onChange={(event) => setEdit({ ...edit, published: event.target.checked })} />
+            Show this track on the public music page
+          </label>
           <div className="flex gap-2 sm:col-span-2">
-            <button className={btn}>Save track</button>
+            <button disabled={saving} className={`${btn} disabled:cursor-wait disabled:opacity-60`}>{saving ? "Saving track…" : "Save track"}</button>
             <button
               type="button"
               className={btn2}
@@ -846,8 +961,14 @@ function MusicAdmin() {
           </div>
         </form>
       )}
+      <AdminListToolbar search={search} onSearch={setSearch} placeholder="Search title, artist, or release…" count={filteredTracks.length} filters={<>
+        <label className="sr-only" htmlFor="track-visibility-filter">Filter music by visibility</label>
+        <select id="track-visibility-filter" value={visibilityFilter} onChange={(event) => setVisibilityFilter(event.target.value)} className={`${input} w-auto min-w-36`}><option value="all">All tracks</option><option value="published">Published</option><option value="hidden">Hidden</option></select>
+        <label className="sr-only" htmlFor="track-sort">Sort tracks</label>
+        <select id="track-sort" value={sortBy} onChange={(event) => setSortBy(event.target.value)} className={`${input} w-auto min-w-36`}><option value="newest">Recently added</option><option value="title">Title A–Z</option><option value="artist">Artist A–Z</option></select>
+      </>} />
       <ul className="space-y-2">
-        {tracks.map((t) => (
+        {filteredTracks.map((t) => (
           <li key={t.id} className={`${card} flex items-center gap-3 !p-3`}>
             {t.cover ? (
               <img
@@ -864,7 +985,10 @@ function MusicAdmin() {
             <div className="flex-1 text-sm">
               <p className="font-medium">{t.title}</p>
               <p className="text-neutral-500">
-                {t.meta}, {t.length}
+                {t.meta}{t.meta && t.length ? ", " : ""}{t.length}
+                <span className={`ml-2 ${t.published === false ? "text-amber-600" : "text-emerald-600"}`}>
+                  {t.published === false ? "Hidden from site" : "Published"}
+                </span>
               </p>
             </div>
             <button
@@ -884,6 +1008,7 @@ function MusicAdmin() {
           </li>
         ))}
       </ul>
+      {!filteredTracks.length && <p className={`${card} text-sm text-neutral-500`}>{tracks.length ? "No tracks match these filters." : "No tracks yet. Add a track to publish it here."}</p>}
     </div>
   );
 }
@@ -900,6 +1025,7 @@ function SettingsAdmin() {
     setS({ ...s, [k]: e.target ? e.target.value : e });
   };
   const heroImages = s.heroImages || [];
+  const heroLinks = s.heroLinks || [];
   const setHeroImage = (index, url) => {
     setSaved(false);
     setS((current) => ({
@@ -909,12 +1035,21 @@ function SettingsAdmin() {
       ),
     }));
   };
+  const setHeroLink = (index, link) => {
+    setSaved(false);
+    setUrlError("");
+    setS((current) => ({
+      ...current,
+      heroLinks: (current.heroImages || []).map((_, i) => i === index ? link : current.heroLinks?.[i] || ""),
+    }));
+  };
   const addHeroImage = () => {
     if (heroImages.length >= 9) return;
     setSaved(false);
     setS((current) => ({
       ...current,
       heroImages: [...(current.heroImages || []), ""],
+      heroLinks: [...(current.heroLinks || []), ""],
     }));
   };
   const removeHeroImage = (index) => {
@@ -922,6 +1057,7 @@ function SettingsAdmin() {
     setS((current) => ({
       ...current,
       heroImages: (current.heroImages || []).filter((_, i) => i !== index),
+      heroLinks: (current.heroLinks || []).filter((_, i) => i !== index),
     }));
   };
   const profileImages = s.profileImages || [];
@@ -942,11 +1078,13 @@ function SettingsAdmin() {
     <form
       onSubmit={async (e) => {
         e.preventDefault();
-        const urlFields = ["instagram", "facebook", "whatsapp", "twitter", "spotify", "appleMusic", "youtube"];
+        const urlFields = ["instagram", "facebook", "whatsapp", "twitter", "spotify", "appleMusic", "youtube", "youtubeMusic", "audiomack", "soundcloud", "deezer"];
         const invalidSocialUrl = urlFields.some((key) => String(s[key] || "").trim() && !normalizeWebUrl(s[key]));
         const mediaUrls = [s.aboutImage, ...(s.heroImages || []), ...(s.profileImages || [])];
-        if (invalidSocialUrl || mediaUrls.some((value) => String(value || "").trim() && !normalizeMediaUrl(value))) {
-          setUrlError("Enter valid social links or supported image URLs.");
+        const invalidHeroLink = heroLinks.some((link) => String(link || "").trim() && !normalizeNavigationLink(link));
+        const heroSlides = (s.heroImages || []).map((image, index) => ({ image: normalizeMediaUrl(image), link: normalizeNavigationLink(heroLinks[index]) })).filter((slide) => slide.image).slice(0, 9);
+        if (invalidSocialUrl || invalidHeroLink || mediaUrls.some((value) => String(value || "").trim() && !normalizeMediaUrl(value))) {
+          setUrlError("Enter valid social links, slide destinations, or supported image URLs.");
           return;
         }
         const { professionalTitlesText, ...settingsToSave } = s;
@@ -963,12 +1101,14 @@ function SettingsAdmin() {
             spotify: normalizeWebUrl(s.spotify),
             appleMusic: normalizeWebUrl(s.appleMusic),
             youtube: normalizeWebUrl(s.youtube),
+            youtubeMusic: normalizeWebUrl(s.youtubeMusic),
+            audiomack: normalizeWebUrl(s.audiomack),
+            soundcloud: normalizeWebUrl(s.soundcloud),
+            deezer: normalizeWebUrl(s.deezer),
             aboutImage: normalizeMediaUrl(s.aboutImage),
             profileImages: (s.profileImages || []).map((url) => normalizeMediaUrl(url)).filter(Boolean).slice(0, 12),
-            heroImages: (s.heroImages || [])
-              .map((u) => normalizeMediaUrl(u))
-              .filter(Boolean)
-              .slice(0, 9),
+            heroImages: heroSlides.map((slide) => slide.image),
+            heroLinks: heroSlides.map((slide) => slide.link),
           })
         )
           setSaved(true);
@@ -1041,8 +1181,7 @@ function SettingsAdmin() {
           <div>
             <h3 className="text-xs text-neutral-500">Hero slider images</h3>
             <p className="mt-1 text-xs text-neutral-500">
-              Paste an image link or upload a photo. Slides change every 6
-              seconds; up to 9 images.
+              Paste an image link or upload a photo, then choose where the slide opens. Slides change every 6 seconds; up to 9 images.
             </p>
           </div>
           <button
@@ -1080,6 +1219,14 @@ function SettingsAdmin() {
                     value={url || ""}
                     onChange={(e) => setHeroImage(index, e.target.value)}
                     placeholder="Paste an image URL"
+                  />
+                </Field>
+                <Field label={`Slide ${index + 1} destination`}>
+                  <input
+                    className={input}
+                    value={heroLinks[index] || ""}
+                    onChange={(e) => setHeroLink(index, e.target.value)}
+                    placeholder="#gallery, #/portfolio, or https://…"
                   />
                 </Field>
                 <UploadField
@@ -1155,7 +1302,7 @@ function SettingsAdmin() {
           <h3 className="text-sm font-semibold">Music app links</h3>
           <p className="mt-1 text-xs text-neutral-500">Add your artist, album, or channel links. These appear beside the music player.</p>
         </div>
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="Spotify link">
             <input type="url" className={input} value={s.spotify || ""} onChange={set("spotify")} placeholder="https://open.spotify.com/..." />
           </Field>
@@ -1164,6 +1311,18 @@ function SettingsAdmin() {
           </Field>
           <Field label="YouTube link">
             <input type="url" className={input} value={s.youtube || ""} onChange={set("youtube")} placeholder="https://youtube.com/..." />
+          </Field>
+          <Field label="YouTube Music link">
+            <input type="url" className={input} value={s.youtubeMusic || ""} onChange={set("youtubeMusic")} placeholder="https://music.youtube.com/..." />
+          </Field>
+          <Field label="Audiomack link">
+            <input type="url" className={input} value={s.audiomack || ""} onChange={set("audiomack")} placeholder="https://audiomack.com/..." />
+          </Field>
+          <Field label="SoundCloud link">
+            <input type="url" className={input} value={s.soundcloud || ""} onChange={set("soundcloud")} placeholder="https://soundcloud.com/..." />
+          </Field>
+          <Field label="Deezer link">
+            <input type="url" className={input} value={s.deezer || ""} onChange={set("deezer")} placeholder="https://www.deezer.com/..." />
           </Field>
         </div>
       </div>
@@ -1183,6 +1342,11 @@ function VideosAdmin() {
   const { videos, saveVideo, removeVideo } = useStore();
   const [edit, setEdit] = useState(null);
   const [urlError, setUrlError] = useState("");
+  const [search, setSearch] = useState("");
+  const [saving, setSaving] = useState(false);
+  const filteredVideos = [...videos]
+    .filter((video) => `${video.title || ""} ${video.description || ""} ${video.date || ""}`.toLowerCase().includes(search.trim().toLowerCase()))
+    .sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
   const set = (k) => (e) =>
     (setUrlError(""), setEdit({ ...edit, [k]: e.target ? e.target.value : e }));
   return (
@@ -1214,7 +1378,8 @@ function VideosAdmin() {
               setUrlError("Enter a valid http or https video link.");
               return;
             }
-            if (await saveVideo({ ...edit, src: normalizeMediaUrl(edit.src), poster: normalizeMediaUrl(edit.poster) })) setEdit(null);
+            setSaving(true);
+            try { if (await saveVideo({ ...edit, src: normalizeMediaUrl(edit.src), poster: normalizeMediaUrl(edit.poster) })) setEdit(null); } finally { setSaving(false); }
           }}
           className={`${card} grid gap-3 sm:grid-cols-2`}
         >
@@ -1281,7 +1446,7 @@ function VideosAdmin() {
           </div>
           <label className="block text-xs text-neutral-500 sm:col-span-2">Portfolio feature<select className={`${input} mt-1`} value={edit.portfolioCategory || ""} onChange={set("portfolioCategory")}><option value="">Show only in Videos</option><option value="canvas-of-courage">Canvas of Courage</option></select></label>
           <div className="flex gap-2 sm:col-span-2">
-            <button className={btn}>Save video</button>
+            <button disabled={saving} className={`${btn} disabled:cursor-wait disabled:opacity-60`}>{saving ? "Saving video…" : "Save video"}</button>
             <button
               type="button"
               className={btn2}
@@ -1292,10 +1457,9 @@ function VideosAdmin() {
           </div>
         </form>
       )}
+      <AdminListToolbar search={search} onSearch={setSearch} placeholder="Search video title or description…" count={filteredVideos.length} />
       <ul className="space-y-2">
-        {[...videos]
-          .sort((a, b) => new Date(b.date) - new Date(a.date))
-          .map((v) => (
+        {filteredVideos.map((v) => (
             <li key={v.id} className={`${card} flex items-center gap-3 !p-3`}>
               {v.poster && (
                 <img
@@ -1327,6 +1491,7 @@ function VideosAdmin() {
             </li>
           ))}
       </ul>
+      {!filteredVideos.length && <p className={`${card} text-sm text-neutral-500`}>{videos.length ? "No videos match your search." : "No videos yet. Add a video to feature it on the site."}</p>}
     </div>
   );
 }
@@ -1335,8 +1500,13 @@ function VideosAdmin() {
 function BlogAdmin() {
   const { posts, savePost, removePost } = useStore();
   const [edit, setEdit] = useState(null);
+  const [search, setSearch] = useState("");
+  const [saving, setSaving] = useState(false);
   const set = (k) => (e) =>
     setEdit({ ...edit, [k]: e.target ? e.target.value : e });
+  const filteredPosts = [...posts]
+    .filter((post) => `${post.title || ""} ${post.caption || ""} ${post.body || ""}`.toLowerCase().includes(search.trim().toLowerCase()))
+    .sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
   return (
     <div className="space-y-4">
       <button
@@ -1357,13 +1527,13 @@ function BlogAdmin() {
         <form
           onSubmit={async (e) => {
             e.preventDefault();
-            if (
-              await savePost({
+            setSaving(true);
+            try {
+              if (await savePost({
                 ...edit,
                 updatedAt: edit.id ? new Date().toISOString() : null,
-              })
-            )
-              setEdit(null);
+              })) setEdit(null);
+            } finally { setSaving(false); }
           }}
           className={`${card} grid gap-3`}
         >
@@ -1406,8 +1576,8 @@ function BlogAdmin() {
             />
           </Field>
           <div className="flex gap-2">
-            <button className={btn}>
-              {edit.id ? "Update post" : "Publish post"}
+            <button disabled={saving} className={`${btn} disabled:cursor-wait disabled:opacity-60`}>
+              {saving ? "Saving post…" : edit.id ? "Update post" : "Publish post"}
             </button>
             <button
               type="button"
@@ -1419,10 +1589,9 @@ function BlogAdmin() {
           </div>
         </form>
       )}
+      <AdminListToolbar search={search} onSearch={setSearch} placeholder="Search post title or text…" count={filteredPosts.length} />
       <ul className="space-y-2">
-        {[...posts]
-          .sort((a, b) => new Date(b.date) - new Date(a.date))
-          .map((p) => (
+        {filteredPosts.map((p) => (
             <li key={p.id} className={`${card} flex items-center gap-3 !p-3`}>
               {p.cover && (
                 <img
@@ -1455,6 +1624,7 @@ function BlogAdmin() {
             </li>
           ))}
       </ul>
+      {!filteredPosts.length && <p className={`${card} text-sm text-neutral-500`}>{posts.length ? "No posts match your search." : "No posts yet. Create a post to share an update."}</p>}
     </div>
   );
 }
@@ -1688,7 +1858,9 @@ function AdminSidebar({
   onHoverDescription,
   onLogout,
 }) {
+  const { messages } = useStore();
   const query = search.trim().toLowerCase();
+  const unreadMessages = messages.filter((message) => (message.status || (message.read ? "read" : "unread")) === "unread").length;
   const matches = (item) =>
     `${item.label} ${item.description}`.toLowerCase().includes(query);
   const primaryTabs = tabs.slice(0, 7).filter(matches);
@@ -1716,6 +1888,7 @@ function AdminSidebar({
           className={`h-5 w-5 shrink-0 ${selected ? "text-white" : "text-neutral-500 group-hover:text-neutral-200"}`}
         />
         <span className="min-w-0 flex-1 truncate">{item.label}</span>
+        {item.id === "inbox" && unreadMessages > 0 && <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-ink">{unreadMessages > 99 ? "99+" : unreadMessages}</span>}
         <span
           className={`absolute right-1 top-1/2 h-6 w-1 -translate-y-1/2 rounded-full bg-violet-400 shadow-[0_0_12px_rgba(139,92,246,0.8)] transition-opacity ${selected ? "opacity-100" : "opacity-0"}`}
         />
@@ -1845,12 +2018,18 @@ function AdminSidebar({
 }
 
 export default function Admin() {
-  const { isAdmin, logout, adminLoading, adminError, refreshAdmin, settings } =
+  const { isAdmin, logout, adminLoading, adminError, refreshAdmin, settings, adminFeedback, dismissAdminFeedback } =
     useStore();
-  const [tab, setTab] = useState("overview");
+  const [tab, setTab] = useState(() => {
+    try {
+      const savedTab = sessionStorage.getItem("nuel-admin-active-tab");
+      return tabs.some((item) => item.id === savedTab) ? savedTab : "overview";
+    } catch { return "overview"; }
+  });
   const [menuOpen, setMenuOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [hoveredDescription, setHoveredDescription] = useState("");
+  useEffect(() => { try { sessionStorage.setItem("nuel-admin-active-tab", tab); } catch { /* Session storage may be disabled. */ } }, [tab]);
   if (!isAdmin) return <Login />;
   const activeItem = tabs.find((item) => item.id === tab) || tabs[0];
   const Active = activeItem.Component;
@@ -1899,6 +2078,7 @@ export default function Admin() {
               </div>
             </div>
             <div className="flex items-center gap-3">
+              <button type="button" onClick={refreshAdmin} disabled={adminLoading} aria-label="Refresh dashboard data" title="Refresh dashboard data" className="inline-flex h-10 items-center gap-2 rounded-xl border border-black/10 px-3 text-sm transition hover:border-primary disabled:cursor-wait disabled:opacity-50 dark:border-white/10"><FiRefreshCw aria-hidden="true" className={adminLoading ? "animate-spin" : ""} /><span className="hidden sm:inline">Refresh</span></button>
               <ThemeToggle />
             </div>
           </header>
@@ -1919,10 +2099,18 @@ export default function Admin() {
                 </button>
               </div>
             )}
-            <Active />
+            <Active onNavigate={chooseTab} />
           </div>
         </div>
       </main>
+
+      {adminFeedback && (
+        <div role={adminFeedback.type === "error" ? "alert" : "status"} aria-live={adminFeedback.type === "error" ? "assertive" : "polite"} className={`fixed bottom-5 right-5 z-[80] flex w-[min(26rem,calc(100vw-2.5rem))] items-start gap-3 rounded-2xl border p-4 shadow-2xl ${adminFeedback.type === "error" ? "border-red-200 bg-white text-red-800 dark:border-red-900 dark:bg-neutral-900 dark:text-red-200" : "border-emerald-200 bg-white text-neutral-900 dark:border-emerald-900 dark:bg-neutral-900 dark:text-neutral-100"}`}>
+          <span className={`mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full ${adminFeedback.type === "error" ? "bg-red-100 text-red-700 dark:bg-red-950/50 dark:text-red-300" : "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300"}`}>{adminFeedback.type === "error" ? <FiAlertCircle aria-hidden="true" /> : <FiCheck aria-hidden="true" />}</span>
+          <p className="flex-1 text-sm leading-5">{adminFeedback.message}</p>
+          <button type="button" onClick={dismissAdminFeedback} aria-label="Dismiss notification" className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-neutral-500 transition hover:bg-black/5 dark:hover:bg-white/10"><FiX aria-hidden="true" /></button>
+        </div>
+      )}
 
       {menuOpen && (
         <div

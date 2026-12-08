@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { FiMenu, FiShoppingBag, FiX } from 'react-icons/fi'
 import { FaFacebookF, FaInstagram, FaTwitter, FaWhatsapp } from 'react-icons/fa'
+import { FaXTwitter } from 'react-icons/fa6'
 import { useStore } from './store'
 import { ThemeToggle } from './theme'
 import { CartDrawer, PaymentReturn } from './cart'
@@ -13,11 +14,12 @@ import Admin from './admin'
 import { wrap } from './ui'
 import { normalizeWebUrl } from './media'
 import { EmailComposer, EMAIL_COMPOSER_EVENT } from './email'
+import { installMagneticButtons } from './magnetic'
 import logo from './image/logo.PNG'
 
 const links = [
   ['Home', '#top'], ['Gallery', '#gallery'], ['Portfolio', '#/portfolio'],
-  ['Commission', '#commissions'], ['Videos', '#/videos'], ['Music', '#music'],
+  ['Commission', '#commissions'], ['Videos', '#/videos'], ['Music', '#/music'],
 ]
 
 /* ---------- Responsive navigation: desktop links, mobile menu, theme, cart. ---------- */
@@ -47,7 +49,7 @@ function Nav({ onCart }) {
   const chip = 'flex h-10 w-10 items-center justify-center rounded-full border border-black/10 bg-paper/60 text-lg backdrop-blur transition hover:border-primary dark:border-white/15 dark:bg-night/60'
   return (
     <>
-    <header className={`fixed inset-x-0 top-0 ${menuOpen ? 'z-50 border-black/10 bg-paper/70 shadow-sm backdrop-blur-2xl dark:border-white/10 dark:bg-night/70' : `z-40 ${scrolled ? 'border-black/10 bg-paper/90 shadow-sm backdrop-blur-xl dark:border-white/10 dark:bg-night/90' : 'border-black/5 bg-paper/75 backdrop-blur-lg dark:border-white/10 dark:bg-night/75'}`} isolate border-b transition duration-300`}>
+    <header data-site-navigation className={`fixed inset-x-0 top-0 ${menuOpen ? 'z-50 border-black/10 bg-paper/70 shadow-sm backdrop-blur-2xl dark:border-white/10 dark:bg-night/70' : `z-40 ${scrolled ? 'border-black/10 bg-paper/90 shadow-sm backdrop-blur-xl dark:border-white/10 dark:bg-night/90' : 'border-black/5 bg-paper/75 backdrop-blur-lg dark:border-white/10 dark:bg-night/75'}`} isolate border-b transition duration-300`}>
       <div className="relative z-10 mx-auto flex w-full max-w-6xl items-center justify-between px-3 py-3 sm:px-8">
         <a href="#top" className="flex shrink-0 items-center gap-1 rounded-full bg-paper/60 py-1 pl-1 pr-2 text-base font-semibold tracking-tight backdrop-blur dark:bg-night/60 sm:gap-2 sm:pl-2 sm:pr-3 sm:text-lg">
           <img src={logo} alt="" className="h-8 w-8 object-contain sm:h-9 sm:w-9" />
@@ -134,26 +136,26 @@ function Footer() {
   const { settings } = useStore()
   const socials = [
     [FaInstagram, 'Instagram', normalizeWebUrl(settings.instagram)], [FaFacebookF, 'Facebook', normalizeWebUrl(settings.facebook)],
-    [FaWhatsapp, 'WhatsApp', normalizeWebUrl(settings.whatsapp)], [FaTwitter, 'Twitter', normalizeWebUrl(settings.twitter)],
+    [FaWhatsapp, 'WhatsApp', normalizeWebUrl(settings.whatsapp)], [FaXTwitter, 'X', normalizeWebUrl(settings.twitter)],
   ]
   const linkClass = 'transition-colors hover:text-primary'
   return (
-    <div className="bg-neutral-200 px-4 py-10 dark:bg-night sm:px-8 sm:py-14">
-      <footer className="mx-auto max-w-6xl bg-neutral-950 text-white shadow-2xl dark:bg-black">
+    <div className="bg-neutral-100 px-4 py-10 dark:bg-night sm:px-8 sm:py-14">
+      <footer className="mx-auto max-w-6xl bg-neutral-200 text-neutral-900 shadow-2xl dark:bg-black dark:text-white">
         <div className="grid gap-7 px-6 py-8 sm:px-10 md:grid-cols-[auto_minmax(0,1fr)_auto] md:items-center md:gap-8">
-          <a href="#top" className="flex items-center gap-3 md:border-r md:border-white/15 md:pr-8">
+          <a href="#top" className="flex items-center gap-3 md:border-r md:border-black/10 md:pr-8 dark:md:border-white/15">
             <img src={logo} alt="" className="h-9 w-9 object-contain" />
             <span className="font-bold tracking-wide">{settings.name}</span>
           </a>
 
           <div className="space-y-3">
-            <nav className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-white/65" aria-label="Footer">
+            <nav className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-neutral-600 dark:text-white/65" aria-label="Footer">
               <a className={linkClass} href="#/portfolio">Portfolio</a>
               <a className={linkClass} href="#gallery">Gallery</a>
               <a className={linkClass} href="#/blog">Blog</a>
               <a className={linkClass} href="#contact">Contact</a>
             </nav>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-white/45">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-neutral-500 dark:text-white/45">
               <span>&copy; {new Date().getFullYear()} {settings.name}. All rights reserved.</span>
               <a className={linkClass} href="#/privacy">Privacy</a>
               <a className={linkClass} href="#/terms">Terms</a>
@@ -182,12 +184,111 @@ function Footer() {
 function parse(h) {
   if (h.startsWith('#/admin')) return { page: 'admin' }
   if (h === '#/portfolio') return { page: 'portfolio' }
+  const musicRoute = h.match(/^#\/music(?:\?track=([^&]+))?$/)
+  if (musicRoute) {
+    let trackId = ''
+    try { trackId = decodeURIComponent(musicRoute[1] || '') } catch { trackId = '' }
+    return { page: 'music', trackId }
+  }
+  if (h === '#music') return { page: 'music' }
+  if (h.startsWith('#portfolio-')) return { page: 'portfolio', anchor: h.slice(1) }
   if (h === '#/videos') return { page: 'videos' }
   if (h === '#/blog') return { page: 'blog' }
   if (h === '#/privacy') return { page: 'privacy' }
   if (h === '#/terms') return { page: 'terms' }
   const m = h.match(/^#\/blog\/(.+)$/)
   return m ? { page: 'post', id: m[1] } : { page: 'home' }
+}
+
+function installScrollExperience() {
+  const main = document.querySelector('main')
+  if (!main || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined
+
+  const navigation = document.querySelector('[data-site-navigation]')
+  const nodes = new Set()
+  const nearViewport = new Set()
+  let frame = 0
+  const clamp = (value) => Math.max(0, Math.min(1, value))
+  const ease = (value) => value * value * (3 - 2 * value)
+  const updateNode = (node, viewportHeight, navigationBottom, entryRange, exitRange) => {
+    const bounds = node.getBoundingClientRect()
+    const entering = ease(clamp((viewportHeight - bounds.top) / entryRange))
+    const leaving = ease(clamp((bounds.bottom - navigationBottom) / exitRange))
+    const visibility = Math.min(entering, leaving)
+    node.style.setProperty('--cinematic-opacity', String((0.08 + visibility * 0.92).toFixed(3)))
+    node.style.setProperty('--cinematic-blur', `${((1 - visibility) * 7.5).toFixed(2)}px`)
+    node.style.setProperty('--cinematic-y', `${((1 - entering) * 12 - (1 - leaving) * 8).toFixed(2)}px`)
+  }
+  const scheduleUpdate = () => {
+    if (frame) return
+    frame = requestAnimationFrame(() => {
+      frame = 0
+      const viewportHeight = window.innerHeight
+      const navigationBottom = navigation?.getBoundingClientRect().bottom ?? 72
+      const entryRange = Math.max(150, Math.min(280, viewportHeight * 0.24))
+      const exitRange = Math.max(110, Math.min(210, viewportHeight * 0.2))
+      nearViewport.forEach((node) => {
+        if (main.contains(node)) updateNode(node, viewportHeight, navigationBottom, entryRange, exitRange)
+        else nearViewport.delete(node)
+      })
+    })
+  }
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(({ target, isIntersecting }) => {
+      if (isIntersecting) {
+        nearViewport.add(target)
+        target.classList.add('is-scroll-near')
+      } else {
+        nearViewport.delete(target)
+        target.classList.remove('is-scroll-near')
+      }
+    })
+    scheduleUpdate()
+  }, { rootMargin: '300px 0px 300px 0px', threshold: 0 })
+
+  const scan = () => {
+    for (const node of nodes) {
+      if (!main.contains(node)) {
+        observer.unobserve(node)
+        nearViewport.delete(node)
+        nodes.delete(node)
+      }
+    }
+    const candidates = main.querySelectorAll('h1, h2, h3, p, article, figure, img, form, li')
+    candidates.forEach((node) => {
+      if (nodes.has(node) || node.closest('nav, [role="dialog"], [aria-modal="true"], [aria-hidden="true"], .sr-only')) return
+      if (!node.matches('article, figure, form') && node.closest('article, figure, form')) return
+      if (node.style.opacity || node.style.transform || node.style.filter) return
+      const index = nodes.size
+      nodes.add(node)
+      node.classList.add('cinematic-scroll', 'is-scroll-near')
+      node.style.setProperty('--cinematic-stagger', `${Math.min(index % 4, 3) * 18}ms`)
+      nearViewport.add(node)
+      observer.observe(node)
+    })
+    scheduleUpdate()
+  }
+
+  const mutationObserver = new MutationObserver(scan)
+  mutationObserver.observe(main, { childList: true, subtree: true })
+  window.addEventListener('scroll', scheduleUpdate, { passive: true })
+  window.addEventListener('resize', scheduleUpdate)
+  scan()
+
+  return () => {
+    if (frame) cancelAnimationFrame(frame)
+    mutationObserver.disconnect()
+    observer.disconnect()
+    window.removeEventListener('scroll', scheduleUpdate)
+    window.removeEventListener('resize', scheduleUpdate)
+    nodes.forEach((node) => {
+      node.classList.remove('cinematic-scroll', 'is-scroll-near')
+      node.style.removeProperty('--cinematic-opacity')
+      node.style.removeProperty('--cinematic-blur')
+      node.style.removeProperty('--cinematic-y')
+      node.style.removeProperty('--cinematic-stagger')
+    })
+  }
 }
 
 export default function App() {
@@ -217,8 +318,14 @@ export default function App() {
     return () => window.removeEventListener(EMAIL_COMPOSER_EVENT, open)
   }, [])
   const route = parse(hash)
+  useEffect(() => route.page === 'admin' ? undefined : installScrollExperience(), [route.page])
+  useEffect(() => route.page === 'admin' ? undefined : installMagneticButtons(), [route.page])
   // Pages start at the top. On the home page, jump to the section named in the hash (e.g. #gallery) after it renders.
   useEffect(() => {
+    if (route.page === 'portfolio' && route.anchor) {
+      requestAnimationFrame(() => document.getElementById(route.anchor)?.scrollIntoView({ behavior: 'smooth' }))
+      return
+    }
     if (route.page !== 'home') return window.scrollTo(0, 0)
     const id = hash.slice(1)
     if (id) requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView())
@@ -229,12 +336,13 @@ export default function App() {
     <>
       <Nav onCart={() => setCartOpen(true)} />
       <main>
-        {route.page === 'home' && (<><Hero /><Marquee /><Gallery /><Commissions /><Music /><Contact /></>)}
+        {route.page === 'home' && (<><Hero /><Marquee /><Gallery /><Commissions /><Contact /></>)}
         {route.page === 'portfolio' && <PortfolioPage />}
         {route.page === 'videos' && <VideosPage />}
         {route.page === 'blog' && <BlogPage />}
         {route.page === 'post' && <PostPage id={route.id} />}
         {(route.page === 'privacy' || route.page === 'terms') && <LegalPage kind={route.page} />}
+        <Music active={route.page === 'music'} initialTrackId={route.trackId} />
       </main>
       <Footer />
       <CartDrawer open={cartOpen} onClose={() => setCartOpen(false)} />

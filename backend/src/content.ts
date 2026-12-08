@@ -29,7 +29,11 @@ const withoutPicsumImages = (record: any) => {
   for (const field of ['image', 'cover', 'coverImage', 'poster', 'heroImage', 'aboutImage']) {
     if (isPicsumUrl(result[field])) result[field] = ''
   }
-  if (Array.isArray(result.heroImages)) result.heroImages = result.heroImages.filter((url: unknown) => !isPicsumUrl(url))
+  if (Array.isArray(result.heroImages)) {
+    const slides = result.heroImages.map((url: string, index: number) => ({ url, link: result.heroLinks?.[index] || '' })).filter(({ url }: { url: string }) => !isPicsumUrl(url))
+    result.heroImages = slides.map(({ url }: { url: string }) => url)
+    if (Array.isArray(result.heroLinks)) result.heroLinks = slides.map(({ link }: { link: string }) => link)
+  }
   if (Array.isArray(result.profileImages)) result.profileImages = result.profileImages.filter((url: unknown) => !isPicsumUrl(url))
   if (Array.isArray(result.images)) result.images = result.images.filter((image: any) => !isPicsumUrl(image?.url))
   return result
@@ -43,7 +47,10 @@ export function crud(path: string, modelName: string) {
   class CrudController {
     constructor(@InjectModel(modelName) private model: Model<any>) {}
     @Get() @ApiOperation({ summary: `List public ${modelName.toLowerCase()} records` })
-    async list() { return (await this.model.find().sort({ createdAt: 1 })).map(withoutPicsumImages) }
+    async list() {
+      const filter = modelName === 'Track' ? { published: { $ne: false } } : {}
+      return (await this.model.find(filter).sort({ createdAt: 1 })).map(withoutPicsumImages)
+    }
     @UseGuards(AdminGuard) @ApiBearerAuth() @ApiBody({ schema: { type: 'object', additionalProperties: true } })
     @Post() @ApiOperation({ summary: `Create a ${modelName.toLowerCase()} record (admin)` })
     create(@Body(new ContentBodyPipe(modelName, true)) b: any) { return this.model.create(clean(b)) }
@@ -66,6 +73,19 @@ export function crud(path: string, modelName: string) {
   return CrudController
 }
 
+@Controller('tracks')
+@ApiTags('Track content')
+export class AdminTracksController {
+  constructor(@InjectModel('Track') private tracks: Model<any>) {}
+
+  @UseGuards(AdminGuard) @ApiBearerAuth()
+  @Get('admin/all')
+  @ApiOperation({ summary: 'List all music tracks, including unpublished tracks (admin)' })
+  async listAll() {
+    return (await this.tracks.find().sort({ createdAt: 1 })).map(withoutPicsumImages)
+  }
+}
+
 @Injectable()
 export class SettingsService {
   constructor(@InjectModel('Setting') private model: Model<any>) {}
@@ -73,6 +93,11 @@ export class SettingsService {
     const doc = await this.model.findOne({ key: 'site' })
     const { id, key, createdAt, updatedAt, ...rest } = doc ? doc.toJSON() : ({} as any)
     const settings = { ...DEFAULT_SETTINGS, ...rest, email: 'hello@nuelgeoffrey.com' }
+    const abiaNomination = DEFAULT_SETTINGS.recognitions.find((item) => item.id === 'people-of-abia-creative-icon-2026')
+    if (doc && Array.isArray(rest.recognitions) && abiaNomination && !rest.recognitions.some((item: any) => item.id === abiaNomination.id)) {
+      settings.recognitions = [...rest.recognitions, abiaNomination]
+      await this.model.updateOne({ key: 'site' }, { $set: { recognitions: settings.recognitions } })
+    }
     if (settings.name === 'Artist Name') settings.name = DEFAULT_SETTINGS.name
     if (typeof settings.bio === 'string' && settings.bio.includes('Replace this with your own story')) settings.bio = DEFAULT_SETTINGS.bio
     return withoutPicsumImages(settings)
@@ -182,7 +207,7 @@ export class PublicController {
   @ApiOperation({ summary: 'Load all public content and site settings' })
   async all() {
     const [works, tracks, videos, posts, settings] = await Promise.all([
-      this.works.find().sort({ createdAt: 1 }), this.tracks.find().sort({ createdAt: 1 }),
+      this.works.find().sort({ createdAt: 1 }), this.tracks.find({ published: { $ne: false } }).sort({ createdAt: 1 }),
       this.videos.find().sort({ createdAt: 1 }), this.posts.find().sort({ createdAt: 1 }), this.settings.get(),
     ])
     return {

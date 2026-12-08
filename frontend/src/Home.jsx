@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion, useScroll, useTransform } from 'framer-motion'
-import { FaApple, FaFacebookF, FaInstagram, FaSpotify, FaTwitter, FaWhatsapp, FaYoutube } from 'react-icons/fa'
-import { FiChevronDown, FiHeart, FiMail, FiMapPin, FiMoreVertical, FiMusic, FiPause, FiPlay, FiRotateCcw, FiRotateCw, FiSend, FiShare2, FiShoppingCart, FiSkipBack, FiSkipForward, FiVolume2, FiVolumeX, FiX } from 'react-icons/fi'
+import { FaFacebookF, FaInstagram, FaTelegramPlane, FaTwitter, FaWhatsapp, FaYoutube } from 'react-icons/fa'
+import { FaXTwitter } from 'react-icons/fa6'
+import { SiApplemusic, SiAudiomack, SiDeezer, SiSoundcloud, SiSpotify, SiYoutubemusic } from 'react-icons/si'
+import { FiCheck, FiChevronDown, FiCopy, FiHeart, FiMail, FiMapPin, FiMoreVertical, FiMusic, FiPause, FiPlay, FiRotateCcw, FiRotateCw, FiSend, FiShare2, FiShoppingCart, FiSkipBack, FiSkipForward, FiVolume2, FiVolumeX, FiX } from 'react-icons/fi'
 import { steps } from './assets'
 import { useStore, money } from './store'
 import { flyToCart } from './fly'
 import { CONTACT_EMAIL, EmailAddress } from './email'
 import { ShakePrice, btnGhost, btnPrimary, ease, fieldCls, useMediaQuery, wrap } from './ui'
-import { normalizeMediaUrl, normalizeWebUrl } from './media'
+import { normalizeMediaUrl, normalizeNavigationLink, normalizeWebUrl } from './media'
 
 /* ---------- Hero: 9-image slider with smooth transitions ---------- */
 const SLIDE_SECONDS = 6
@@ -31,6 +33,25 @@ export function Hero() {
   const lines = settings.headline.split('|')
   const idx = slides.length ? i % slides.length : 0
   const activeSlide = slides[idx]
+  const slideHref = normalizeNavigationLink(settings.heroLinks?.[idx])
+  let slideOpensNewTab = false
+  if (slideHref && /^https?:\/\//i.test(slideHref)) {
+    try { slideOpensNewTab = new URL(slideHref).origin !== window.location.origin } catch { slideOpensNewTab = false }
+  }
+  const navigateSlide = (event) => {
+    if (!slideHref || slideHref.startsWith('#')) return
+    const destination = new URL(slideHref)
+    if (destination.origin !== window.location.origin) return
+    event.preventDefault()
+    let hash = destination.hash
+    if (!hash) {
+      const path = destination.pathname.replace(/\/$/, '') || '/'
+      hash = path === '/' ? '#top' : /^\/(?:portfolio|videos|blog|privacy|terms)(?:\/|$)/i.test(path) ? `#${path}` : `#${path.slice(1)}`
+    }
+    if (window.location.hash !== hash) window.location.hash = hash
+    else if (hash && !hash.startsWith('#/')) document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: 'smooth' })
+  }
+  const SlideLink = slideHref ? 'a' : 'div'
 
   return (
     <section id="top" className="relative min-h-svh overflow-hidden bg-paper dark:bg-night">
@@ -73,28 +94,37 @@ export function Hero() {
             >
               {activeSlide ? (
                 <>
-                  <AnimatePresence initial={false}>
-                    <motion.img
-                      key={idx} src={activeSlide} alt={`Featured painting ${idx + 1} of ${slides.length}`}
-                      className="absolute inset-0 h-full w-full object-cover"
-                      initial={{ opacity: 0, scale: 1.08 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }}
-                      transition={{ duration: 1.2, ease: 'easeOut' }}
-                    />
-                  </AnimatePresence>
-                  <div className="absolute bottom-4 left-4 flex items-center gap-1.5" aria-hidden="true">
-                    {[0, 1, 2].map((segment) => (
-                      <span key={segment} className="h-1.5 w-7 overflow-hidden rounded-sm bg-white/40">
-                        <motion.span
-                          key={`${i}-${segment}`}
-                          className="block h-full rounded-sm bg-primary"
-                          initial={{ width: '0%' }}
-                          animate={{ width: '100%' }}
-                          transition={{ duration: SLIDE_SECONDS / 3, delay: segment * (SLIDE_SECONDS / 3), ease: 'linear' }}
-                          onAnimationComplete={() => { if (segment === 2) setI((n) => n + 1) }}
-                        />
-                      </span>
-                    ))}
-                  </div>
+                  <SlideLink
+                    href={slideHref || undefined}
+                    onClick={navigateSlide}
+                    target={slideOpensNewTab ? '_blank' : undefined}
+                    rel={slideOpensNewTab ? 'noopener noreferrer' : undefined}
+                    aria-label={slideHref ? `Open destination for featured painting ${idx + 1}` : undefined}
+                    className={`absolute inset-0 block ${slideHref ? 'cursor-pointer' : ''}`}
+                  >
+                    <AnimatePresence initial={false}>
+                      <motion.img
+                        key={idx} src={activeSlide} alt={`Featured painting ${idx + 1} of ${slides.length}`}
+                        className="absolute inset-0 h-full w-full object-cover"
+                        initial={{ opacity: 0, scale: 1.08 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }}
+                        transition={{ duration: 1.2, ease: 'easeOut' }}
+                      />
+                    </AnimatePresence>
+                    <div className="absolute bottom-4 left-4 flex items-center gap-1.5" aria-hidden="true">
+                      {[0, 1, 2].map((segment) => (
+                        <span key={segment} className="h-1.5 w-7 overflow-hidden rounded-sm bg-white/40">
+                          <motion.span
+                            key={`${i}-${segment}`}
+                            className="block h-full rounded-sm bg-primary"
+                            initial={{ width: '0%' }}
+                            animate={{ width: '100%' }}
+                            transition={{ duration: SLIDE_SECONDS / 3, delay: segment * (SLIDE_SECONDS / 3), ease: 'linear' }}
+                            onAnimationComplete={() => { if (segment === 2) setI((n) => n + 1) }}
+                          />
+                        </span>
+                      ))}
+                    </div>
+                  </SlideLink>
                 </>
               ) : (
                 <div className="absolute inset-0 grid place-items-center bg-gradient-to-br from-neutral-100 via-neutral-200 to-primary/20 text-sm text-neutral-500 dark:from-night-raised dark:via-night dark:to-primary/10 dark:text-neutral-400">
@@ -355,12 +385,132 @@ function Equalizer({ playing }) {
   )
 }
 
-export function Music() {
-  const { tracks, settings } = useStore()
-  return tracks.length ? <MusicPlayer tracks={tracks} settings={settings} /> : null
+const MUSIC_DESCRIPTION = 'Blending raw emotion with rich, layered production, each track reflects a distinct chapter'
+const MUSIC_PLATFORMS = [
+  { key: 'spotify', label: 'Spotify', Icon: SiSpotify },
+  { key: 'appleMusic', label: 'Apple Music', Icon: SiApplemusic },
+  { key: 'youtubeMusic', label: 'YouTube Music', Icon: SiYoutubemusic },
+  { key: 'youtube', label: 'YouTube', Icon: FaYoutube },
+  { key: 'audiomack', label: 'Audiomack', Icon: SiAudiomack },
+  { key: 'soundcloud', label: 'SoundCloud', Icon: SiSoundcloud },
+  { key: 'deezer', label: 'Deezer', Icon: SiDeezer },
+]
+
+function musicPlatformLinks(track, settings) {
+  return MUSIC_PLATFORMS.map((platform) => ({
+    ...platform,
+    href: normalizeWebUrl(track?.[platform.key]) || normalizeWebUrl(settings?.[platform.key]),
+  })).filter((platform) => platform.href && platform.href !== '#')
 }
 
-function MusicPlayer({ tracks, settings }) {
+function musicShareUrl(trackId) {
+  const hash = trackId ? `#/music?track=${encodeURIComponent(trackId)}` : '#/music'
+  return `${window.location.origin}${window.location.pathname}${hash}`
+}
+
+async function copyMusicLink(value) {
+  if (navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(value)
+    return
+  }
+  const input = document.createElement('textarea')
+  input.value = value
+  input.setAttribute('readonly', '')
+  input.style.position = 'fixed'
+  input.style.opacity = '0'
+  document.body.appendChild(input)
+  input.select()
+  const copied = document.execCommand('copy')
+  input.remove()
+  if (!copied) throw new Error('Copy is not available in this browser')
+}
+
+function MusicPlatformLinks({ track, settings, compact = false, className = '' }) {
+  const links = musicPlatformLinks(track, settings)
+  if (!links.length) return null
+  return (
+    <div className={`flex flex-wrap items-center ${compact ? 'gap-1' : 'gap-2.5'} ${className}`} aria-label="Available music platforms">
+      {links.map(({ key, label, href, Icon }) => (
+        <a key={key} href={href} target="_blank" rel="noopener noreferrer" title={`Listen on ${label}`} aria-label={`Listen to ${track?.title ? `${track.title} on ` : ''}${label}`} className={`${compact ? 'h-11 w-11 rounded-full' : 'gap-2 rounded-full px-3.5 py-2'} inline-flex items-center justify-center border border-black/10 text-neutral-700 transition duration-300 hover:-translate-y-0.5 hover:border-primary hover:text-primary dark:border-white/15 dark:text-neutral-200 dark:hover:border-primary dark:hover:text-primary`}>
+          <Icon aria-hidden="true" className={compact ? 'text-base' : 'text-base'} />
+          {!compact && <span className="text-sm">{label}</span>}
+        </a>
+      ))}
+    </div>
+  )
+}
+
+function MusicSharePanel({ title, message, url, onClose }) {
+  const [copied, setCopied] = useState(false)
+  const [copyError, setCopyError] = useState(false)
+  const encodedText = encodeURIComponent(message)
+  const links = [
+    { label: 'WhatsApp', href: `https://wa.me/?text=${encodeURIComponent(`${message} ${url}`)}`, Icon: FaWhatsapp },
+    { label: 'Facebook', href: `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}&quote=${encodedText}`, Icon: FaFacebookF },
+    { label: 'X', href: `https://x.com/intent/post?text=${encodedText}&url=${encodeURIComponent(url)}`, Icon: FaXTwitter },
+    { label: 'Telegram', href: `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodedText}`, Icon: FaTelegramPlane },
+  ]
+  const copy = async () => {
+    try {
+      await copyMusicLink(url)
+      setCopied(true)
+      setCopyError(false)
+      window.setTimeout(() => setCopied(false), 2200)
+    } catch {
+      setCopyError(true)
+    }
+  }
+  const nativeShare = async () => {
+    try { await navigator.share({ title, text: message, url }) } catch (error) { if (error?.name !== 'AbortError') setCopyError(true) }
+  }
+
+  return (
+    <motion.div initial={{ opacity: 0, y: 8, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 8, scale: 0.98 }} role="group" aria-label={`Share ${title}`} className="w-72 max-w-[calc(100vw-2.5rem)] rounded-2xl border border-black/10 bg-paper-raised p-3 text-neutral-900 shadow-2xl dark:border-white/10 dark:bg-night-raised dark:text-neutral-100">
+      <div className="flex items-center justify-between gap-3">
+        <p className="truncate text-sm font-semibold">Share {title}</p>
+        <button type="button" onClick={onClose} aria-label="Close share options" className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-neutral-500 transition hover:bg-black/5 dark:text-neutral-300 dark:hover:bg-white/10"><FiX /></button>
+      </div>
+      <div className="mt-2 grid grid-cols-3 gap-2">
+        <button type="button" onClick={copy} className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl bg-neutral-100 text-xs transition hover:bg-neutral-200 dark:bg-white/5 dark:hover:bg-white/10">
+          {copied ? <FiCheck className="text-lg text-primary" /> : <FiCopy className="text-lg" />}{copied ? 'Copied' : 'Copy link'}
+        </button>
+        {links.map(({ label, href, Icon }) => <a key={label} href={href} target="_blank" rel="noopener noreferrer" onClick={onClose} aria-label={`Share on ${label}`} title={label} className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl bg-neutral-100 text-xs transition hover:bg-neutral-200 dark:bg-white/5 dark:hover:bg-white/10"><Icon className="text-lg" aria-hidden="true" />{label}</a>)}
+        {typeof navigator !== 'undefined' && typeof navigator.share === 'function' && <button type="button" onClick={nativeShare} className="col-span-2 flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-3 text-xs font-semibold text-primary-ink transition hover:bg-primary-soft"><FiSend aria-hidden="true" /> Share from device</button>}
+      </div>
+      {copyError && <p role="status" className="mt-2 text-xs text-red-600">Sharing could not be opened. Copy the link and try again.</p>}
+    </motion.div>
+  )
+}
+
+function MusicArtwork({ track, selected, playing, onOpen }) {
+  const artworkRef = useRef(null)
+  const { scrollYProgress } = useScroll({ target: artworkRef, offset: ['start end', 'end start'] })
+  const artworkParallax = useTransform(scrollYProgress, [0, 1], [5, -5])
+  return (
+    <button ref={artworkRef} type="button" onClick={onOpen} aria-label={`Open ${track.title} in the music player`} className="music-cover-button group relative h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-neutral-100 text-left shadow-sm outline-offset-4 sm:h-16 sm:w-16 dark:bg-night-raised">
+      {track.cover ? <motion.img src={normalizeMediaUrl(track.cover)} alt={`${track.title} cover`} loading="lazy" style={{ y: artworkParallax }} className="h-full w-full object-cover transition duration-500 group-hover:scale-105" /> : <span className="grid h-full w-full place-items-center text-neutral-400 dark:text-neutral-500"><FiMusic aria-hidden="true" /></span>}
+      <span aria-hidden="true" className="absolute inset-0 grid place-items-center bg-black/30 text-white opacity-60 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 sm:opacity-0">{selected && playing ? <Equalizer playing /> : <FiPlay className="text-xl" />}</span>
+    </button>
+  )
+}
+
+export function Music({ active = true, initialTrackId }) {
+  const { tracks, settings } = useStore()
+  const publicTracks = tracks.filter((track) => track.published !== false)
+  if (publicTracks.length) return <MusicPlayer tracks={publicTracks} settings={settings} active={active} initialTrackId={initialTrackId} />
+  return (
+    <section id="music" hidden={!active} className="relative scroll-mt-20 bg-paper py-16 text-neutral-900 transition-colors dark:bg-night dark:text-neutral-100 sm:py-20">
+      <div className="mx-auto w-full max-w-4xl px-5 sm:px-8">
+        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Music</h1>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-neutral-600 dark:text-neutral-300">{MUSIC_DESCRIPTION}</p>
+        <p className="mt-10 rounded-2xl border border-black/10 bg-neutral-100 p-6 text-sm text-neutral-600 dark:border-white/10 dark:bg-white/5 dark:text-neutral-300">New releases will appear here.</p>
+        <MusicPlatformLinks settings={settings} />
+      </div>
+    </section>
+  )
+}
+
+function MusicPlayer({ tracks, settings, active, initialTrackId }) {
   const [idx, setIdx] = useState(0)
   const [playing, setPlaying] = useState(false)
   const [progress, setProgress] = useState(0)
@@ -370,7 +520,9 @@ function MusicPlayer({ tracks, settings }) {
   const [hasSelection, setHasSelection] = useState(false)
   const [fullPlayerOpen, setFullPlayerOpen] = useState(false)
   const [menuTrackId, setMenuTrackId] = useState(null)
+  const [shareTarget, setShareTarget] = useState(null)
   const audio = useRef(null)
+  const sharedTrackHandled = useRef('')
   const track = tracks[idx]
   const artist = track.artist || settings.name
 
@@ -385,6 +537,19 @@ function MusicPlayer({ tracks, settings }) {
     return `${String(Math.floor(whole / 60)).padStart(2, '0')}:${String(whole % 60).padStart(2, '0')}`
   }
   const displayDuration = duration || parseLength(track.length)
+  const albumShareUrl = musicShareUrl()
+  const albumShareMessage = `Explore the music of ${settings.name || 'Nuel Geoffrey'}.`
+
+  useEffect(() => {
+    if (!initialTrackId || sharedTrackHandled.current === initialTrackId) return
+    const sharedIndex = tracks.findIndex((item) => String(item.id) === String(initialTrackId))
+    if (sharedIndex < 0) return
+    sharedTrackHandled.current = initialTrackId
+    setIdx(sharedIndex)
+    setHasSelection(true)
+    setPlaying(false)
+    setFullPlayerOpen(true)
+  }, [initialTrackId, tracks])
 
   useEffect(() => {
     const a = audio.current
@@ -441,6 +606,7 @@ function MusicPlayer({ tracks, settings }) {
     const next = tracks[i]
     setHasSelection(true)
     setMenuTrackId(null)
+    setShareTarget(null)
     setFullPlayerOpen(true)
     if (i === idx) {
       if (next.src && !playing) {
@@ -473,14 +639,18 @@ function MusicPlayer({ tracks, settings }) {
     setDuration(nextDuration)
     setProgress(nextDuration > 0 ? (a.currentTime / nextDuration) * 100 : 0)
   }
-  const platformLinks = [
-    { label: 'Spotify', href: normalizeWebUrl(settings.spotify), Icon: FaSpotify },
-    { label: 'Apple Music', href: normalizeWebUrl(settings.appleMusic), Icon: FaApple },
-    { label: 'YouTube', href: normalizeWebUrl(settings.youtube), Icon: FaYoutube },
-  ]
+  const closePlayer = () => {
+    audio.current?.pause()
+    setPlaying(false)
+    setFullPlayerOpen(false)
+    setHasSelection(false)
+    setShareTarget(null)
+  }
+  const trackShareMessage = (item) => `Listen to ${item.title} by ${item.artist || settings.name || 'Nuel Geoffrey'} on Nuel Geoffrey's Music page.`
 
   return (
-    <section id="music" className="relative scroll-mt-20 bg-paper py-16 text-neutral-900 transition-colors dark:bg-night dark:text-neutral-100 sm:py-20">
+    <>
+    <section id="music" hidden={!active} className="relative scroll-mt-20 bg-paper py-16 text-neutral-900 transition-colors dark:bg-night dark:text-neutral-100 sm:py-20">
       <audio
         ref={audio}
         onTimeUpdate={onTimeUpdate}
@@ -489,36 +659,41 @@ function MusicPlayer({ tracks, settings }) {
         onEnded={() => stepTrack(1)}
       />
       <div className="mx-auto w-full max-w-4xl px-5 sm:px-8">
-        <div className="mb-5 flex items-end justify-between gap-4 sm:mb-7">
+        <div className="mb-5 grid gap-4 sm:mb-7 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
           <div>
-            <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">Music</h2>
+            <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Music</h1>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-neutral-600 dark:text-neutral-300">{MUSIC_DESCRIPTION}</p>
           </div>
-          <span className="pb-1 text-sm text-neutral-500 dark:text-neutral-400">{tracks.length} {tracks.length === 1 ? 'track' : 'tracks'}</span>
+          <div className="flex items-center justify-between gap-4 sm:justify-end">
+            <span className="text-sm text-neutral-500 dark:text-neutral-400">{tracks.length} {tracks.length === 1 ? 'track' : 'tracks'}</span>
+            <div className="relative">
+              <button type="button" onClick={() => setShareTarget((value) => value === 'album' ? null : 'album')} aria-expanded={shareTarget === 'album'} aria-label="Share Nuel Geoffrey's music" className="inline-flex min-h-11 items-center gap-2 rounded-full border border-black/10 px-4 text-sm font-medium transition hover:border-primary hover:text-primary dark:border-white/15 dark:hover:border-primary dark:hover:text-primary"><FiShare2 aria-hidden="true" />Share music</button>
+              <AnimatePresence>{shareTarget === 'album' && <div className="absolute right-0 top-full z-30 mt-2"><MusicSharePanel title="Nuel Geoffrey's music" message={albumShareMessage} url={albumShareUrl} onClose={() => setShareTarget(null)} /></div>}</AnimatePresence>
+            </div>
+          </div>
         </div>
 
-        <ul className="divide-y divide-black/10 dark:divide-white/10">
+        <ul className="space-y-1">
           {tracks.map((t, i) => {
             const selected = hasSelection && i === idx
+            const shareKey = `track-${t.id}`
+            const trackUrl = musicShareUrl(t.id)
             return (
-              <li key={t.id} className="relative flex items-center gap-4 py-3 sm:gap-5 sm:py-4">
-                <button
-                  type="button"
-                  onClick={() => openTrack(i)}
-                  aria-label={`Open ${t.title} in the full player`}
-                  aria-pressed={selected}
-                  className="group flex min-w-0 flex-1 items-center gap-4 rounded-lg text-left outline-offset-4 sm:gap-5"
-                >
-                  <span className="relative h-14 w-14 shrink-0 overflow-hidden bg-neutral-100 dark:bg-night-raised sm:h-16 sm:w-16">
-                    {t.cover ? <img src={normalizeMediaUrl(t.cover)} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span className="grid h-full w-full place-items-center text-neutral-400 dark:text-neutral-500"><FiMusic aria-hidden="true" /></span>}
-                    {selected && playing && <span className="absolute inset-0 grid place-items-center bg-black/40"><Equalizer playing /></span>}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className={`block truncate text-base font-medium sm:text-lg ${selected ? 'text-primary' : 'text-neutral-900 group-hover:text-primary dark:text-neutral-100'}`}>{t.title}</span>
-                    <span className="mt-0.5 block truncate text-sm text-neutral-500 dark:text-neutral-400">{t.artist || settings.name}</span>
-                  </span>
-                  <span className="hidden shrink-0 text-sm text-neutral-500 dark:text-neutral-400 sm:block">{t.length}</span>
-                </button>
-                <div className="relative shrink-0">
+              <li key={t.id} className="music-track-row group/track relative rounded-2xl border border-transparent px-2 py-3 transition duration-300 hover:-translate-y-0.5 hover:border-black/5 hover:bg-neutral-100/80 focus-within:border-black/10 dark:hover:border-white/10 dark:hover:bg-white/[0.035] dark:focus-within:border-white/10 sm:px-3 sm:py-4">
+                <div className="flex items-center gap-3 sm:gap-4">
+                  <MusicArtwork track={t} selected={selected} playing={playing} onOpen={() => openTrack(i)} />
+                  <div className="min-w-0 flex-1">
+                    <button type="button" onClick={() => openTrack(i)} aria-label={`Open ${t.title} in the full player`} aria-pressed={selected} className="group/title block max-w-full text-left outline-offset-4">
+                      <span className={`block truncate text-base font-medium transition-colors sm:text-lg ${selected ? 'text-primary' : 'text-neutral-900 group-hover/title:text-primary dark:text-neutral-100'}`}>{t.title}</span>
+                      <span className="mt-0.5 block truncate text-sm text-neutral-500 dark:text-neutral-400">{t.artist || settings.name}</span>
+                    </button>
+                    {t.description && <p className="mt-1 line-clamp-1 text-xs leading-5 text-neutral-500 transition-all dark:text-neutral-400 sm:max-h-0 sm:overflow-hidden sm:opacity-0 sm:group-hover/track:max-h-10 sm:group-hover/track:opacity-100 sm:group-focus-within/track:max-h-10 sm:group-focus-within/track:opacity-100">{t.description}</p>}
+                  </div>
+                  <span className="hidden shrink-0 text-sm text-neutral-500 dark:text-neutral-400 md:block">{t.length}</span>
+                  <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
+                    <MusicPlatformLinks track={t} settings={settings} compact className="hidden opacity-0 transition-opacity duration-300 group-hover/track:opacity-100 group-focus-within/track:opacity-100 md:flex" />
+                    <button type="button" onClick={() => { setMenuTrackId(null); setShareTarget((value) => value === shareKey ? null : shareKey) }} aria-expanded={shareTarget === shareKey} aria-label={`Share ${t.title}`} className="flex h-11 w-11 items-center justify-center rounded-full text-neutral-500 transition hover:bg-black/5 hover:text-neutral-900 dark:text-neutral-300 dark:hover:bg-white/10 dark:hover:text-white"><FiShare2 aria-hidden="true" /></button>
+                  <div className="relative shrink-0">
                   <button
                     type="button"
                     aria-label={`More options for ${t.title}`}
@@ -532,27 +707,25 @@ function MusicPlayer({ tracks, settings }) {
                     {menuTrackId === t.id && (
                       <motion.div
                         initial={{ opacity: 0, y: 5, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 5, scale: 0.97 }}
-                        className="absolute right-0 top-10 z-20 w-44 overflow-hidden rounded-xl border border-black/10 bg-paper-raised p-1 shadow-2xl dark:border-white/10 dark:bg-night-raised"
+                        className="absolute right-0 top-12 z-20 w-48 overflow-hidden rounded-xl border border-black/10 bg-paper-raised p-1 shadow-2xl dark:border-white/10 dark:bg-night-raised"
                       >
                         <button type="button" onClick={() => openTrack(i)} className="w-full rounded-lg px-3 py-2.5 text-left text-sm text-neutral-800 transition hover:bg-neutral-100 dark:text-neutral-100 dark:hover:bg-white/10">Open full player</button>
                         <button type="button" onClick={() => { selectTrack(i); setMenuTrackId(null) }} className="w-full rounded-lg px-3 py-2.5 text-left text-sm text-neutral-800 transition hover:bg-neutral-100 dark:text-neutral-100 dark:hover:bg-white/10">Play in mini-player</button>
                       </motion.div>
                     )}
                   </AnimatePresence>
+                  </div>
                 </div>
+                </div>
+                <AnimatePresence>{shareTarget === shareKey && <div className="absolute right-0 top-full z-30 mt-1"><MusicSharePanel title={t.title} message={trackShareMessage(t)} url={trackUrl} onClose={() => setShareTarget(null)} /></div>}</AnimatePresence>
               </li>
             )
           })}
         </ul>
 
-        <div className="mt-6 flex flex-wrap gap-2.5">
-          {platformLinks.map(({ label, href, Icon }) => href && href !== '#' ? (
-            <a key={label} href={href} target="_blank" rel="noreferrer" aria-label={`Listen on ${label}`} className="inline-flex items-center gap-2 rounded-full border border-black/15 px-3.5 py-2 text-sm text-neutral-700 transition hover:border-primary hover:text-primary dark:border-white/15 dark:text-neutral-200 dark:hover:border-primary dark:hover:text-primary">
-              <Icon aria-hidden="true" className="text-base" />{label}
-            </a>
-          ) : null)}
-        </div>
+        {musicPlatformLinks(null, settings).length > 0 && <div className="mt-8 border-t border-black/10 pt-6 dark:border-white/10"><p className="mb-3 text-xs font-semibold uppercase tracking-[0.16em] text-neutral-500 dark:text-neutral-400">Listen on</p><MusicPlatformLinks settings={settings} /></div>}
       </div>
+    </section>
 
       <AnimatePresence>
         {hasSelection && !fullPlayerOpen && (
@@ -576,8 +749,10 @@ function MusicPlayer({ tracks, settings }) {
               <button type="button" onClick={() => setFullPlayerOpen(true)} aria-label="Open full music player" className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-full text-neutral-600 transition hover:bg-black/5 dark:text-neutral-300 dark:hover:bg-white/10 sm:flex">
                 <FiChevronDown aria-hidden="true" className="rotate-180 text-xl" />
               </button>
+              <button type="button" onClick={closePlayer} aria-label="Close music player" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-neutral-600 transition hover:bg-black/5 dark:text-neutral-300 dark:hover:bg-white/10"><FiX aria-hidden="true" /></button>
             </div>
             <div className="mt-2 h-0.5 overflow-hidden rounded-full bg-black/10 dark:bg-white/20"><div className="h-full bg-primary transition-[width]" style={{ width: `${progress}%` }} /></div>
+            <div className="mt-1 flex justify-between px-0.5 text-[10px] tabular-nums text-neutral-500 dark:text-neutral-400"><span>{formatTime(currentTime)}</span><span>{formatTime(displayDuration)}</span></div>
           </motion.div>
         )}
       </AnimatePresence>
@@ -590,9 +765,10 @@ function MusicPlayer({ tracks, settings }) {
             role="dialog" aria-modal="true" aria-label={`Now playing ${track.title}`}
             style={track.cover ? { backgroundImage: `linear-gradient(rgba(22,17,10,.7), rgba(12,12,12,.94)), url("${track.cover}")`, backgroundPosition: 'center', backgroundSize: 'cover' } : undefined}
           >
-            <button type="button" onClick={() => setFullPlayerOpen(false)} aria-label="Close full player" className="fixed right-5 top-5 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-black/30 text-xl text-white/80 backdrop-blur transition hover:bg-black/55 hover:text-white sm:right-8 sm:top-8">
-              <FiX aria-hidden="true" />
-            </button>
+            <div className="fixed right-5 top-5 z-10 flex items-center gap-2 sm:right-8 sm:top-8">
+              <button type="button" onClick={() => setFullPlayerOpen(false)} aria-label="Minimize music player" className="flex h-11 w-11 items-center justify-center rounded-full bg-black/30 text-xl text-white/80 backdrop-blur transition hover:bg-black/55 hover:text-white"><FiChevronDown aria-hidden="true" /></button>
+              <button type="button" onClick={closePlayer} aria-label="Close music player" className="flex h-11 w-11 items-center justify-center rounded-full bg-black/30 text-xl text-white/80 backdrop-blur transition hover:bg-black/55 hover:text-white"><FiX aria-hidden="true" /></button>
+            </div>
             <motion.div
               initial={{ y: 18, scale: 0.98, opacity: 0 }} animate={{ y: 0, scale: 1, opacity: 1 }} exit={{ y: 18, scale: 0.98, opacity: 0 }}
               className="my-auto w-full max-w-md rounded-[2rem] border border-white/10 bg-black/75 p-3 shadow-[0_30px_100px_rgba(0,0,0,0.62)] backdrop-blur-xl sm:p-4"
@@ -614,7 +790,12 @@ function MusicPlayer({ tracks, settings }) {
                   </div>
                   {track.meta && <span className="mt-1 max-w-28 shrink-0 truncate rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-medium uppercase tracking-wide text-white/60">{track.meta}</span>}
                 </div>
-                {track.description && <p className="music-description music-full-description mt-3 line-clamp-2 text-sm leading-5 text-white/75">{track.description}</p>}
+                {track.description && <p className="music-description music-full-description mt-3 line-clamp-3 text-sm leading-5 text-white/75">{track.description}</p>}
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                  <MusicPlatformLinks track={track} settings={settings} compact />
+                  <button type="button" onClick={() => setShareTarget((value) => value === `track-${track.id}` ? null : `track-${track.id}`)} aria-expanded={shareTarget === `track-${track.id}`} className="inline-flex min-h-10 items-center gap-2 rounded-full border border-white/15 px-3 text-xs text-white/80 transition hover:border-white/35 hover:text-white"><FiShare2 aria-hidden="true" />Share track</button>
+                </div>
+                <AnimatePresence>{shareTarget === `track-${track.id}` && <div className="relative z-10 mt-2 flex justify-end"><MusicSharePanel title={track.title} message={trackShareMessage(track)} url={musicShareUrl(track.id)} onClose={() => setShareTarget(null)} /></div>}</AnimatePresence>
 
                 <div className="mt-5">
                   <input
@@ -644,7 +825,7 @@ function MusicPlayer({ tracks, settings }) {
           </motion.div>
         )}
       </AnimatePresence>
-    </section>
+    </>
   )
 }
 

@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <defs>
+    <linearGradient id="rim" x1="38" y1="26" x2="218" y2="230" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFF7C2"/>
+      <stop offset=".2" stop-color="#E8A91E"/>
+      <stop offset=".42" stop-color="#FFF1A2"/>
+      <stop offset=".66" stop-color="#B66C00"/>
+      <stop offset=".82" stop-color="#FFE16B"/>
+      <stop offset="1" stop-color="#A75F00"/>
+    </linearGradient>
+    <radialGradient id="face" cx="0" cy="0" r="1" gradientTransform="matrix(112 150 -145 108 83 61)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFF8C7"/>
+      <stop offset=".38" stop-color="#F6CA42"/>
+      <stop offset=".72" stop-color="#D08B08"/>
+      <stop offset="1" stop-color="#9F5C00"/>
+    </radialGradient>
+    <linearGradient id="check" x1="78" y1="86" x2="181" y2="173" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFF8CF"/>
+      <stop offset=".35" stop-color="#FFE46B"/>
+      <stop offset=".72" stop-color="#D48700"/>
+      <stop offset="1" stop-color="#FFF0A0"/>
+    </linearGradient>
+    <filter id="shadow" x="4" y="4" width="248" height="248" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="5"/>
+      <feOffset dy="5"/>
+      <feComponentTransfer><feFuncA slope=".2" type="linear"/></feComponentTransfer>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <g filter="url(#shadow)">
+    <circle cx="128" cy="124" r="105" fill="url(#rim)" stroke="#9B5C00" stroke-width="4"/>
+    <circle cx="128" cy="124" r="91" fill="url(#face)" stroke="#FFF1A0" stroke-width="5"/>
+    <circle cx="128" cy="124" r="76" stroke="#B67400" stroke-opacity=".55" stroke-width="3"/>
+    <path d="m77 126 35 35 70-76" stroke="#A65F00" stroke-linecap="round" stroke-linejoin="round" stroke-width="29"/>
+    <path d="m75 119 35 35 70-76" stroke="url(#check)" stroke-linecap="round" stroke-linejoin="round" stroke-width="22"/>
+    <path d="m79 112 29 29 63-68" stroke="#FFF8D0" stroke-linecap="round" stroke-linejoin="round" stroke-opacity=".75" stroke-width="5"/>
+  </g>
+</svg>

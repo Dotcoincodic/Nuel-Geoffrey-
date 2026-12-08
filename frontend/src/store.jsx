@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { api, downloadMessageAttachment, getToken, setToken } from './api'
 
 export const money = (n) => '₦' + Number(n || 0).toLocaleString('en-NG')
@@ -312,9 +312,109 @@ function SubpageLoadingSkeleton({ page }) {
   )
 }
 
+function PortfolioPageLoadingSkeleton() {
+  const block = 'animate-pulse rounded-lg bg-neutral-200 dark:bg-white/10'
+  const sections = ['Murals & Large-Scale Art', 'Sculptures & 3D Art', 'Art Installations', 'Branding & Visual Projects', 'Selected Projects & Collaborations']
+  return (
+    <div role="status" aria-label="Loading portfolio page" className="min-h-svh bg-paper text-neutral-900 dark:bg-night dark:text-neutral-100">
+      <span className="sr-only">Loading portfolio page…</span>
+      <header aria-hidden="true" className="fixed inset-x-0 top-0 z-40 border-b border-black/10 bg-paper/90 backdrop-blur dark:border-white/10 dark:bg-night/90">
+        <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-3 sm:px-8 lg:px-12">
+          <div className="flex items-center gap-2"><div className={`${block} h-9 w-9 rounded-full`} /><div className={`${block} h-4 w-28`} /></div>
+          <nav className="hidden items-center gap-5 lg:flex">{[14, 13, 15, 17, 12, 13].map((width, i) => <div key={i} className={`${block} h-3`} style={{ width: `${width * 4}px` }} />)}</nav>
+          <div className="flex items-center gap-2"><div className={`${block} h-10 w-10 rounded-full`} /><div className={`${block} h-10 w-10 rounded-full`} /></div>
+        </div>
+      </header>
+      <div aria-hidden="true" className="fixed inset-x-0 top-[4.25rem] z-30 border-b border-black/10 bg-paper/95 px-5 py-4 backdrop-blur dark:border-white/10 dark:bg-night/95 sm:px-8 lg:px-12">
+        <div className="mx-auto flex max-w-7xl gap-6 overflow-hidden">{[12, 16, 14, 20, 18, 12, 16].map((width, i) => <div key={i} className={`${block} h-3 shrink-0`} style={{ width: `${width * 4}px` }} />)}</div>
+      </div>
+      <main className="pt-[7.5rem]">
+        <section className="mx-auto grid max-w-7xl gap-8 px-5 py-12 sm:px-8 sm:py-16 lg:grid-cols-2 lg:gap-14 lg:px-12">
+          <div aria-hidden="true" className={`${block} aspect-[4/5] w-full max-w-xl`} />
+          <div className="space-y-5 self-center">
+            <div aria-hidden="true" className={`${block} h-6 w-40`} /><div aria-hidden="true" className={`${block} h-12 w-4/5 sm:h-16`} />
+            <div className="space-y-3 pt-2">{[1, 2, 3, 4].map((i) => <div key={i} aria-hidden="true" className={`${block} h-3 ${i === 4 ? 'w-4/5' : 'w-full'}`} />)}</div>
+            <div aria-hidden="true" className={`${block} mt-7 h-24 w-full max-w-lg`} />
+          </div>
+        </section>
+        <section className="bg-neutral-100 py-12 dark:bg-night-raised sm:py-16">
+          <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-12"><div aria-hidden="true" className={`${block} h-10 w-64 max-w-full`} />
+            <div className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{[0, 1, 2, 3].map((i) => <div key={i} className="space-y-4 rounded-[1.75rem] border border-black/10 bg-paper-raised p-5 dark:border-white/10 dark:bg-night"><div aria-hidden="true" className={`${block} h-12 w-12 rounded-2xl`} /><div aria-hidden="true" className={`${block} h-6 w-3/4`} /><div aria-hidden="true" className={`${block} h-3 w-full`} /><div aria-hidden="true" className={`${block} h-3 w-4/5`} /></div>)}</div>
+          </div>
+        </section>
+        <section className="mx-auto max-w-7xl px-5 py-14 sm:px-8 lg:px-12"><div aria-hidden="true" className={`${block} h-10 w-56`} /><div aria-hidden="true" className={`${block} mx-auto mt-8 aspect-[4/5] w-full max-w-lg rounded-[2rem]`} /></section>
+        {sections.map((title, sectionIndex) => (
+          <section key={title} className={`border-t border-black/10 py-14 dark:border-white/10 sm:py-20 ${sectionIndex % 2 ? 'bg-neutral-100 dark:bg-night-raised' : ''}`}>
+            <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-12"><div aria-hidden="true" className={`${block} h-9 w-80 max-w-full`} />
+              {sectionIndex === 0 ? <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{[0, 1, 2, 3].map((i) => <div key={i} className="rounded-[2rem] border border-white/10 bg-[#272322] p-3 sm:p-4"><div aria-hidden="true" className={`${block} aspect-square rounded-[1.5rem]`} /><div aria-hidden="true" className={`${block} mt-3 h-14 rounded-full bg-primary/25`} /></div>)}</div> : <div aria-hidden="true" className={`${block} mx-auto mt-8 aspect-[4/5] w-full max-w-lg rounded-[2rem]`} />}
+            </div>
+          </section>
+        ))}
+        <section className="mx-auto grid max-w-7xl gap-7 px-5 py-14 sm:px-8 lg:grid-cols-2 lg:px-12"><div className="space-y-4"><div aria-hidden="true" className={`${block} h-12 w-3/4`} /><div aria-hidden="true" className={`${block} h-3 w-full`} /><div aria-hidden="true" className={`${block} h-3 w-4/5`} /></div><div aria-hidden="true" className={`${block} aspect-video w-full`} /></section>
+        <section className="bg-neutral-100 py-12 dark:bg-night-raised"><div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-12"><div aria-hidden="true" className={`${block} h-11 w-3/4`} /><div aria-hidden="true" className={`${block} mt-5 h-3 w-80 max-w-full`} /><div aria-hidden="true" className={`${block} mt-7 h-14 w-44 rounded-full`} /></div></section>
+      </main>
+      <footer aria-hidden="true" className="bg-neutral-950 px-5 py-8 sm:px-8"><div className="mx-auto flex max-w-7xl items-center justify-between gap-5"><div className="flex items-center gap-3"><div className="h-9 w-9 animate-pulse rounded-full bg-white/10" /><div className="h-4 w-32 animate-pulse rounded bg-white/10" /></div><div className="flex gap-4">{[0, 1, 2, 3].map((i) => <div key={i} className="h-3 w-14 animate-pulse rounded bg-white/10" />)}</div></div></footer>
+    </div>
+  )
+}
+
+function MusicPageLoadingSkeleton() {
+  const block = 'animate-pulse rounded-lg bg-neutral-200 dark:bg-white/10'
+  return (
+    <div role="status" aria-label="Loading music page" className="min-h-svh bg-paper text-neutral-900 dark:bg-night dark:text-neutral-100">
+      <span className="sr-only">Loading music page…</span>
+      <header aria-hidden="true" className="fixed inset-x-0 top-0 z-40 border-b border-black/10 bg-paper/90 backdrop-blur dark:border-white/10 dark:bg-night/90">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-3 sm:px-8">
+          <div className="flex items-center gap-2"><div className={`${block} h-9 w-9 rounded-full`} /><div className={`${block} h-4 w-28`} /></div>
+          <nav className="hidden items-center gap-4 lg:flex">{[14, 12, 16, 16, 12, 12].map((width, i) => <div key={i} className={`${block} h-3`} style={{ width: `${width * 4}px` }} />)}</nav>
+          <div className="flex items-center gap-2"><div className={`${block} h-10 w-10 rounded-full`} /><div className={`${block} h-10 w-10 rounded-full`} /><div className={`${block} h-10 w-10 rounded-full lg:hidden`} /></div>
+        </div>
+      </header>
+      <main className="pt-16">
+        <section className="mx-auto w-full max-w-4xl px-5 py-16 sm:px-8 sm:py-20">
+          <div className="mb-5 grid gap-4 sm:mb-7 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+            <div className="space-y-3">
+              <div aria-hidden="true" className={`${block} h-9 w-40 sm:h-10`} />
+              <div aria-hidden="true" className={`${block} h-3 w-full max-w-2xl`} />
+              <div aria-hidden="true" className={`${block} h-3 w-3/4 max-w-xl`} />
+            </div>
+            <div className="flex items-center justify-between gap-4 sm:justify-end">
+              <div aria-hidden="true" className={`${block} h-3 w-16`} />
+              <div aria-hidden="true" className={`${block} h-11 w-32 rounded-full bg-primary/25 dark:bg-primary/20`} />
+            </div>
+          </div>
+          <div aria-hidden="true" className="space-y-1">
+            {Array.from({ length: 8 }, (_, i) => (
+              <div key={i} className="flex items-center gap-3 rounded-2xl px-2 py-3 sm:gap-4 sm:px-3 sm:py-4">
+                <div className={`${block} h-14 w-14 shrink-0 rounded-lg sm:h-16 sm:w-16`} />
+                <div className="min-w-0 flex-1 space-y-2">
+                  <div className={`${block} h-4 w-3/5 sm:h-5`} />
+                  <div className={`${block} h-3 w-2/5`} />
+                </div>
+                <div className={`${block} hidden h-3 w-10 md:block`} />
+                <div className="flex shrink-0 items-center gap-1">
+                  <div className={`${block} hidden h-10 w-10 rounded-full md:block`} />
+                  <div className={`${block} h-10 w-10 rounded-full`} />
+                  <div className={`${block} h-10 w-8 rounded-full`} />
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="mt-8 border-t border-black/10 pt-6 dark:border-white/10">
+            <div aria-hidden="true" className={`${block} mb-3 h-3 w-20`} />
+            <div className="flex flex-wrap gap-2.5">{[0, 1, 2, 3, 4].map((i) => <div key={i} aria-hidden="true" className={`${block} h-10 w-28 rounded-full`} />)}</div>
+          </div>
+        </section>
+      </main>
+    </div>
+  )
+}
+
 function CurrentPageLoadingSkeleton() {
   const hash = window.location.hash
   if (hash.startsWith('#/admin')) return getToken() ? <AdminDashboardLoadingSkeleton /> : <AdminLoginLoadingSkeleton />
+  if (hash === '#/portfolio' || hash.startsWith('#portfolio-')) return <PortfolioPageLoadingSkeleton />
+  if (hash.startsWith('#/music')) return <MusicPageLoadingSkeleton />
   if (hash === '#/videos') return <SubpageLoadingSkeleton page="videos" />
   if (hash === '#/blog') return <SubpageLoadingSkeleton page="blog" />
   if (hash.startsWith('#/blog/')) return <SubpageLoadingSkeleton page="post" />
@@ -328,9 +428,11 @@ function CurrentPageLoadingSkeleton() {
 export function StoreProvider({ children }) {
   const [pub, setPub] = useState(null)
   const [err, setErr] = useState('')
-  const [adminData, setAdminData] = useState({ orders: [], messages: [], portfolio: { projects: [], galleries: [] } })
+  const [adminData, setAdminData] = useState({ orders: [], messages: [], tracks: [], portfolio: { projects: [], galleries: [] } })
   const [adminLoading, setAdminLoading] = useState(false)
   const [adminError, setAdminError] = useState('')
+  const [adminFeedback, setAdminFeedback] = useState(null)
+  const adminFeedbackSequence = useRef(0)
   const [isAdmin, setIsAdmin] = useState(Boolean(getToken()))
   const [cart, setCart] = useState(() => read('artist-cart-v1', []))
   const [reacted, setReacted] = useState(() => read('artist-reacted-v1', []))
@@ -346,8 +448,8 @@ export function StoreProvider({ children }) {
     setAdminLoading(true)
     setAdminError('')
     try {
-      const [orders, messages, portfolio] = await Promise.all([api('/orders'), api('/messages'), api('/portfolio/admin')])
-      setAdminData({ orders, messages, portfolio })
+      const [orders, messages, portfolio, tracks] = await Promise.all([api('/orders'), api('/messages'), api('/portfolio/admin'), api('/tracks/admin/all')])
+      setAdminData({ orders, messages, portfolio, tracks })
     } catch (e) {
       setAdminError(e.message)
       throw e
@@ -355,11 +457,21 @@ export function StoreProvider({ children }) {
       setAdminLoading(false)
     }
   }, [])
-  const logout = useCallback(() => { setToken(null); setIsAdmin(false); setAdminData({ orders: [], messages: [], portfolio: { projects: [], galleries: [] } }); setAdminError('') }, [])
-  const refreshAdmin = useCallback(() => loadAdmin().catch(() => {}), [loadAdmin])
+  const logout = useCallback(() => { setToken(null); setIsAdmin(false); setAdminData({ orders: [], messages: [], tracks: [], portfolio: { projects: [], galleries: [] } }); setAdminError(''); setAdminFeedback(null) }, [])
+  const refreshAdmin = useCallback(() => Promise.all([loadAdmin(), loadPublic()]).catch(() => {}), [loadAdmin, loadPublic])
+  const notifyAdmin = useCallback((type, message) => {
+    adminFeedbackSequence.current += 1
+    setAdminFeedback({ id: adminFeedbackSequence.current, type, message })
+  }, [])
+  const dismissAdminFeedback = useCallback(() => setAdminFeedback(null), [])
 
   useEffect(() => { loadPublic() }, [loadPublic])
   useEffect(() => { if (isAdmin) loadAdmin().catch(() => {}) }, [isAdmin, loadAdmin])
+  useEffect(() => {
+    if (!adminFeedback) return undefined
+    const timeout = window.setTimeout(() => setAdminFeedback((current) => current?.id === adminFeedback.id ? null : current), 4200)
+    return () => window.clearTimeout(timeout)
+  }, [adminFeedback])
   useEffect(() => { window.addEventListener('auth-expired', logout); return () => window.removeEventListener('auth-expired', logout) }, [logout])
   useEffect(() => localStorage.setItem('artist-cart-v1', JSON.stringify(cart)), [cart])
   useEffect(() => localStorage.setItem('artist-reacted-v1', JSON.stringify(reacted)), [reacted])
@@ -380,23 +492,34 @@ export function StoreProvider({ children }) {
   }
 
   // Shows the server's error message and returns undefined when something fails.
-  const run = async (fn) => { try { return await fn() } catch (e) { alert(e.message) } }
+  const run = async (fn, successMessage) => {
+    try {
+      const result = await fn()
+      if (isAdmin && successMessage) notifyAdmin('success', successMessage)
+      return result
+    } catch (e) {
+      if (isAdmin) notifyAdmin('error', e.message || 'The action could not be completed.')
+      else alert(e.message)
+      return undefined
+    }
+  }
   const saver = (path) => (item) => run(async () => {
     const saved = item.id ? await api(`${path}/${item.id}`, { method: 'PUT', body: item }) : await api(path, { method: 'POST', body: item })
     await loadPublic()
+    if (path === '/tracks' && isAdmin) await loadAdmin()
     return saved
-  })
-  const remover = (path) => (id) => run(async () => { await api(`${path}/${id}`, { method: 'DELETE' }); await loadPublic() })
+  }, `${item.id ? 'Updated' : 'Created'} ${({ '/works': 'artwork', '/tracks': 'track', '/videos': 'video', '/posts': 'post' })[path] || 'content'}.`)
+  const remover = (path) => (id) => run(async () => { await api(`${path}/${id}`, { method: 'DELETE' }); await loadPublic(); if (path === '/tracks' && isAdmin) await loadAdmin() }, `Deleted ${({ '/works': 'artwork', '/tracks': 'track', '/videos': 'video', '/posts': 'post' })[path] || 'content'}.`)
   const portfolioSaver = (collection) => (item) => run(async () => {
     const path = `/portfolio/admin/${collection}`
     const saved = item.id ? await api(`${path}/${item.id}`, { method: 'PUT', body: item }) : await api(path, { method: 'POST', body: item })
     await Promise.all([loadPublic(), loadAdmin()])
     return saved
-  })
+  }, `${item.id ? 'Updated' : 'Created'} portfolio ${collection === 'projects' ? 'project' : 'gallery'}.`)
   const portfolioRemover = (collection) => (id) => run(async () => {
     await api(`/portfolio/admin/${collection}/${id}`, { method: 'DELETE' })
     await Promise.all([loadPublic(), loadAdmin()])
-  })
+  }, `Deleted portfolio ${collection === 'projects' ? 'project' : 'gallery'}.`)
 
   const cartLines = cart
     .map((c) => {
@@ -409,9 +532,10 @@ export function StoreProvider({ children }) {
   const subtotal = cartLines.reduce((n, l) => n + l.price * l.qty, 0)
 
   const value = {
-    works: pub.works, tracks: pub.tracks, videos: pub.videos, posts: pub.posts, settings: pub.settings,
+    works: pub.works, tracks: isAdmin ? adminData.tracks : pub.tracks, videos: pub.videos, posts: pub.posts, settings: pub.settings,
     portfolioProjects: pub.portfolio?.projects || [], portfolioGalleries: pub.portfolio?.galleries || [],
     orders: adminData.orders, messages: adminData.messages, adminLoading, adminError, refreshAdmin,
+    adminFeedback, dismissAdminFeedback,
     portfolioAdmin: adminData.portfolio,
     cart, cartLines, subtotal, reacted, isAdmin,
 
@@ -430,7 +554,7 @@ export function StoreProvider({ children }) {
     savePost: saver('/posts'), removePost: remover('/posts'),
     savePortfolioProject: portfolioSaver('projects'), removePortfolioProject: portfolioRemover('projects'),
     savePortfolioGallery: portfolioSaver('galleries'), removePortfolioGallery: portfolioRemover('galleries'),
-    saveSettings: (s) => run(async () => { const saved = await api('/settings', { method: 'PUT', body: s }); await loadPublic(); return saved }),
+    saveSettings: (s) => run(async () => { const saved = await api('/settings', { method: 'PUT', body: s }); await loadPublic(); return saved }, 'Site settings saved.'),
 
     addToCart: (work, option) =>
       setCart((c) => (c.some((x) => x.workId === work.id && x.option === option) ? c : [...c, { key: work.id + option, workId: work.id, option, qty: 1 }])),
@@ -444,7 +568,7 @@ export function StoreProvider({ children }) {
       loadPublic()
       return res
     },
-    updateOrder: (id, patch) => run(async () => { await api('/orders/' + id, { method: 'PATCH', body: { status: patch.status } }); await Promise.all([loadAdmin(), loadPublic()]) }),
+    updateOrder: (id, patch) => run(async () => { const updated = await api('/orders/' + id, { method: 'PATCH', body: { status: patch.status } }); await Promise.all([loadAdmin(), loadPublic()]); return updated }, 'Order status updated.'),
 
     react: async (videoId, kind) => {
       const key = videoId + ':' + kind
@@ -466,7 +590,7 @@ export function StoreProvider({ children }) {
       const body = typeof status === 'boolean' ? { read: status } : { status }
       await api('/messages/' + id, { method: 'PATCH', body })
       await loadAdmin()
-    }),
+    }, 'Message status updated.'),
     archiveMessage: async (id) => {
       await api(`/messages/${id}/archive`, { method: 'POST' })
       await loadAdmin()
@@ -478,7 +602,7 @@ export function StoreProvider({ children }) {
       return saved
     },
     downloadMessageAttachment,
-    removeMessage: (id) => run(async () => { await api('/messages/' + id, { method: 'DELETE' }); await loadAdmin() }),
+    removeMessage: (id) => run(async () => { await api('/messages/' + id, { method: 'DELETE' }); await loadAdmin() }, 'Message deleted.'),
   }
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

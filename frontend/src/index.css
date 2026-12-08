@@ -7,6 +7,56 @@
   :focus-visible { @apply outline outline-2 outline-offset-2 outline-primary; }
 }
 
+.cinematic-scroll {
+  opacity: var(--cinematic-opacity, 1);
+  filter: blur(var(--cinematic-blur, 0px));
+  translate: 0 var(--cinematic-y, 0px);
+  transition:
+    opacity 120ms cubic-bezier(0.22, 1, 0.36, 1) var(--cinematic-stagger, 0ms),
+    filter 150ms cubic-bezier(0.22, 1, 0.36, 1) var(--cinematic-stagger, 0ms),
+    translate 150ms cubic-bezier(0.22, 1, 0.36, 1) var(--cinematic-stagger, 0ms);
+}
+
+.cinematic-scroll.is-scroll-near {
+  will-change: opacity, filter, translate;
+}
+
+.magnetic-control {
+  transform-style: preserve-3d;
+  transition-property: box-shadow, background-color, color, border-color;
+  transition-duration: 360ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.magnetic-control.is-magnetic-active,
+.magnetic-control.is-magnetic-returning {
+  transform: perspective(900px)
+    translate3d(var(--magnetic-x, 0px), var(--magnetic-y, 0px), var(--magnetic-z, 0px))
+    rotateX(var(--magnetic-rotate-x, 0deg))
+    rotateY(var(--magnetic-rotate-y, 0deg))
+    scale(var(--magnetic-scale, 1));
+  will-change: transform;
+}
+
+.magnetic-control.is-magnetic-active {
+  box-shadow: 0 14px 28px rgb(0 0 0 / 0.16), 0 3px 8px rgb(0 0 0 / 0.1);
+}
+
+.magnetic-control > svg {
+  transition: translate 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.magnetic-control.is-magnetic-active > svg {
+  translate: 1px 0 4px;
+}
+
+@media (hover: none) {
+  .magnetic-control:active {
+    scale: 0.98;
+    transition: scale 140ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
 @keyframes admin-plus-shake {
   0%, 28%, 100% { transform: rotate(0deg); }
   4% { transform: rotate(-16deg); }
@@ -106,9 +156,25 @@
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; scroll-padding-top: 0; }
+  .cinematic-scroll,
+  .cinematic-scroll.is-scroll-near {
+    opacity: 1 !important;
+    filter: none !important;
+    translate: none !important;
+    transition: none !important;
+    will-change: auto !important;
+  }
   .animate-marquee, .admin-plus-shake { animation: none; }
   .client-card-tilt, .client-card-tilt:hover { transform: none; transition: none; }
   .recognition-card, .recognition-card[data-active="true"] { transform: none; transition: none; }
+  .magnetic-control, .magnetic-control.is-magnetic-active, .magnetic-control.is-magnetic-returning {
+    transform: none !important;
+    translate: none !important;
+    scale: 1 !important;
+    box-shadow: inherit !important;
+    transition: none !important;
+    will-change: auto !important;
+  }
   .portfolio-subnav-track { animation: none; width: 100%; }
   .portfolio-subnav-links[data-primary] { width: 100%; max-width: 100%; min-width: 0; flex-wrap: wrap; }
   .portfolio-subnav-links[aria-hidden="true"] { display: none; }

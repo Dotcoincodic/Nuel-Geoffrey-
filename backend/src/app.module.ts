@@ -7,6 +7,7 @@ import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
 import { AdminGuard, AuthController } from "./auth";
 import {
   crud,
+  AdminTracksController,
   MessagesController,
   PublicController,
   PortfolioController,
@@ -47,6 +48,7 @@ import { HealthController } from "./health";
     UploadsController,
     crud("works", "Work"),
     crud("tracks", "Track"),
+    AdminTracksController,
     crud("videos", "Video"),
     crud("posts", "Post"),
   ],

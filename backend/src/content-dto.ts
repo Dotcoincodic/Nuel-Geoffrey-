@@ -24,6 +24,14 @@ export class TrackBodyDto {
   @IsOptional() @IsString() @MaxLength(40) length?: string
   @IsOptional() @IsString() @MaxLength(2048) src?: string
   @IsOptional() @IsString() @MaxLength(2048) cover?: string
+  @IsOptional() @ValidateIf((_object, value) => value !== '') @IsUrl({ require_protocol: true }) @MaxLength(2048) spotify?: string
+  @IsOptional() @ValidateIf((_object, value) => value !== '') @IsUrl({ require_protocol: true }) @MaxLength(2048) appleMusic?: string
+  @IsOptional() @ValidateIf((_object, value) => value !== '') @IsUrl({ require_protocol: true }) @MaxLength(2048) youtubeMusic?: string
+  @IsOptional() @ValidateIf((_object, value) => value !== '') @IsUrl({ require_protocol: true }) @MaxLength(2048) youtube?: string
+  @IsOptional() @ValidateIf((_object, value) => value !== '') @IsUrl({ require_protocol: true }) @MaxLength(2048) audiomack?: string
+  @IsOptional() @ValidateIf((_object, value) => value !== '') @IsUrl({ require_protocol: true }) @MaxLength(2048) soundcloud?: string
+  @IsOptional() @ValidateIf((_object, value) => value !== '') @IsUrl({ require_protocol: true }) @MaxLength(2048) deezer?: string
+  @IsOptional() @IsBoolean() published?: boolean
 }
 
 export class VideoBodyDto {
@@ -106,6 +114,7 @@ export class SettingsBodyDto {
   @IsOptional() @IsArray() @ArrayMaxSize(20) @ValidateNested({ each: true }) @Type(() => RecognitionBodyDto) recognitions?: RecognitionBodyDto[]
   @IsOptional() @IsString() @MaxLength(2048) heroImage?: string
   @IsOptional() @IsArray() @ArrayMaxSize(9) @IsString({ each: true }) heroImages?: string[]
+  @IsOptional() @IsArray() @ArrayMaxSize(9) @IsString({ each: true }) @MaxLength(2048, { each: true }) @Matches(/^(?:|https?:\/\/[^\s]+|#(?:\/[A-Za-z0-9/_-]+|[A-Za-z0-9_-]+))$/i, { each: true }) heroLinks?: string[]
   @IsOptional() @IsArray() @ArrayMaxSize(12) @IsString({ each: true }) @Matches(/^(https?:\/\/[^\s]+|\/uploads\/[A-Za-z0-9._-]+)$/i, { each: true }) profileImages?: string[]
   @IsOptional() @IsString() @MaxLength(4000) canvasOfCourageDescription?: string
   @IsOptional() @IsString() @MaxLength(200) contactHeadline?: string
@@ -119,6 +128,10 @@ export class SettingsBodyDto {
   @IsOptional() @ValidateIf((_object, value) => value !== '') @IsUrl({ require_protocol: true }) @MaxLength(2048) spotify?: string
   @IsOptional() @ValidateIf((_object, value) => value !== '') @IsUrl({ require_protocol: true }) @MaxLength(2048) appleMusic?: string
   @IsOptional() @ValidateIf((_object, value) => value !== '') @IsUrl({ require_protocol: true }) @MaxLength(2048) youtube?: string
+  @IsOptional() @ValidateIf((_object, value) => value !== '') @IsUrl({ require_protocol: true }) @MaxLength(2048) youtubeMusic?: string
+  @IsOptional() @ValidateIf((_object, value) => value !== '') @IsUrl({ require_protocol: true }) @MaxLength(2048) audiomack?: string
+  @IsOptional() @ValidateIf((_object, value) => value !== '') @IsUrl({ require_protocol: true }) @MaxLength(2048) soundcloud?: string
+  @IsOptional() @ValidateIf((_object, value) => value !== '') @IsUrl({ require_protocol: true }) @MaxLength(2048) deezer?: string
 }
 
 export class VideoReactionDto {
