@@ -103,12 +103,23 @@ function ImageTile({ image, onOpen, index, className = '' }) {
 
 function Lightbox({ gallery, index, setIndex, onClose }) {
   const closeRef = useRef(null)
+  const reduceMotion = useReducedMotion()
+  const [swipeDirection, setSwipeDirection] = useState(0)
+  const moveImage = (step) => {
+    if (gallery.length < 2) return
+    setSwipeDirection(step > 0 ? 1 : -1)
+    setIndex((value) => (value + step + gallery.length) % gallery.length)
+  }
+  const finishSwipe = (_event, info) => {
+    if (info.offset.x < -64 || info.velocity.x < -500) moveImage(1)
+    else if (info.offset.x > 64 || info.velocity.x > 500) moveImage(-1)
+  }
   useEffect(() => { closeRef.current?.focus() }, [])
   useEffect(() => {
     const onKey = (event) => {
       if (event.key === 'Escape') onClose()
-      if (event.key === 'ArrowRight') setIndex((value) => (value + 1) % gallery.length)
-      if (event.key === 'ArrowLeft') setIndex((value) => (value - 1 + gallery.length) % gallery.length)
+      if (event.key === 'ArrowRight') moveImage(1)
+      if (event.key === 'ArrowLeft') moveImage(-1)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -118,19 +129,47 @@ function Lightbox({ gallery, index, setIndex, onClose }) {
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} role="dialog" aria-modal="true" aria-label="Portfolio image viewer" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }} className="fixed inset-0 z-[100] grid place-items-center bg-black/95 p-3 text-white sm:p-8">
       <button ref={closeRef} type="button" onClick={onClose} aria-label="Close image viewer" className="absolute right-4 top-4 z-10 grid h-11 w-11 place-items-center rounded-full bg-white/10 text-2xl hover:bg-white/20"><FiX /></button>
-      {gallery.length > 1 && <button type="button" onClick={() => setIndex((value) => (value - 1 + gallery.length) % gallery.length)} aria-label="Previous image" className="absolute left-2 top-1/2 z-10 grid h-12 w-12 -translate-y-1/2 place-items-center rounded-full bg-white/10 text-2xl hover:bg-white/20 sm:left-5"><FiArrowLeft /></button>}
+      {gallery.length > 1 && <button type="button" onClick={() => moveImage(-1)} aria-label="Previous image" title="Previous image" className="group absolute left-3 top-1/2 z-10 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full border border-white/20 bg-black/50 text-white shadow-lg backdrop-blur-md transition duration-300 hover:scale-105 hover:border-primary/70 hover:bg-black/75 hover:shadow-[0_0_24px_rgba(245,158,11,0.2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-black active:scale-95 sm:left-6 sm:h-14 sm:w-14"><FiArrowLeft aria-hidden="true" className="h-5 w-5 transition-transform duration-300 group-hover:-translate-x-0.5" /></button>}
       <figure className="m-0 grid h-[calc(100dvh-1.5rem)] min-h-0 w-full max-w-6xl grid-rows-[minmax(0,1fr)_auto] gap-3 sm:h-[calc(100dvh-4rem)]">
-        <img src={normalizeMediaUrl(item.url)} alt={item.alt || item.title || item.caption || 'Portfolio photograph'} className="h-full min-h-0 w-full min-w-0 object-contain" />
+        <motion.div
+          drag={gallery.length > 1 ? 'x' : false}
+          dragElastic={0.24}
+          dragMomentum={false}
+          dragSnapToOrigin
+          onDragEnd={finishSwipe}
+          className="relative min-h-0 w-full overflow-hidden touch-pan-y"
+          style={{ touchAction: 'pan-y' }}
+        >
+          <AnimatePresence initial={false} mode="wait" custom={swipeDirection}>
+            <motion.img
+              key={`${index}-${item.url}`}
+              custom={swipeDirection}
+              variants={{
+                enter: (direction) => ({ x: reduceMotion ? 0 : direction * 32, opacity: reduceMotion ? 1 : 0.65 }),
+                center: { x: 0, opacity: 1 },
+                exit: (direction) => ({ x: reduceMotion ? 0 : direction * -32, opacity: reduceMotion ? 1 : 0.65 }),
+              }}
+              initial="enter"
+              animate="center"
+              exit="exit"
+              transition={{ duration: reduceMotion ? 0.12 : 0.28, ease: pageEase }}
+              src={normalizeMediaUrl(item.url)}
+              alt={item.alt || item.title || item.caption || 'Portfolio photograph'}
+              draggable="false"
+              className="h-full min-h-0 w-full min-w-0 select-none object-contain"
+            />
+          </AnimatePresence>
+        </motion.div>
         <figcaption className="flex max-h-[25dvh] items-start justify-between gap-4 overflow-y-auto text-sm text-white/75">
           <div className="min-w-0">
             {(item.projectTitle || item.caption || item.title) && <h2 className="text-base font-semibold text-white sm:text-lg">{item.projectTitle || item.caption || item.title}</h2>}
             {item.projectDescription && <p className="mt-1 max-w-3xl text-sm leading-5 text-white/80">{item.projectDescription}</p>}
             {(item.projectClient || item.projectLocation || item.projectCompletedAt) && <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-white/60">{item.projectClient && <span>{item.projectClient}</span>}{item.projectLocation && <span>{item.projectLocation}</span>}{item.projectCompletedAt && <span>{item.projectCompletedAt}</span>}</p>}
           </div>
-          <span className="shrink-0 pt-0.5">{index + 1} / {gallery.length}</span>
+          <span className="shrink-0 pt-0.5" aria-live="polite">{index + 1} / {gallery.length}</span>
         </figcaption>
       </figure>
-      {gallery.length > 1 && <button type="button" onClick={() => setIndex((value) => (value + 1) % gallery.length)} aria-label="Next image" className="absolute right-2 top-1/2 z-10 grid h-12 w-12 -translate-y-1/2 place-items-center rounded-full bg-white/10 text-2xl hover:bg-white/20 sm:right-5"><FiArrowRight /></button>}
+      {gallery.length > 1 && <button type="button" onClick={() => moveImage(1)} aria-label="Next image" title="Next image" className="group absolute right-3 top-1/2 z-10 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full border border-white/20 bg-black/50 text-white shadow-lg backdrop-blur-md transition duration-300 hover:scale-105 hover:border-primary/70 hover:bg-black/75 hover:shadow-[0_0_24px_rgba(245,158,11,0.2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-black active:scale-95 sm:right-6 sm:h-14 sm:w-14"><FiArrowRight aria-hidden="true" className="h-5 w-5 transition-transform duration-300 group-hover:translate-x-0.5" /></button>}
     </motion.div>
   )
 }
